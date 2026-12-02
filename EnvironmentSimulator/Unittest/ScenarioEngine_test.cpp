@@ -1825,10 +1825,9 @@ TEST(ParameterTest, ResolveParameterTest)
 {
     Parameters& params = ScenarioReader::parameters;
 
-    params.parameterDeclarations_.Parameter.push_back({"speed", OSCParameterDeclarations::ParameterType::PARAM_TYPE_DOUBLE, {0, 5.0, "5.0", false}});
-    params.parameterDeclarations_.Parameter.push_back({"acc", OSCParameterDeclarations::ParameterType::PARAM_TYPE_DOUBLE, {0, 3.0, "3.0", false}});
-    params.parameterDeclarations_.Parameter.push_back(
-        {"turnsignal", OSCParameterDeclarations::ParameterType::PARAM_TYPE_DOUBLE, {0, 0.0, "true", true}});
+    params.parameterDeclarations_.Parameter.push_back({"speed", OSCParameterDeclarations::ParameterType::PARAM_TYPE_DOUBLE, 5.0, "5.0"});
+    params.parameterDeclarations_.Parameter.push_back({"acc", OSCParameterDeclarations::ParameterType::PARAM_TYPE_DOUBLE, 3.0, "3.0"});
+    params.parameterDeclarations_.Parameter.push_back({"turnsignal", OSCParameterDeclarations::ParameterType::PARAM_TYPE_DOUBLE, 0, "true", true});
 
     ASSERT_EQ(params.ResolveParametersInString("$speed + 1.0"), "5.0 + 1.0");
     ASSERT_EQ(params.ResolveParametersInString("$speed $acc"), "5.0 3.0");
@@ -1883,6 +1882,56 @@ TEST(ParameterTest, ParseParameterTest)
     ASSERT_EQ(params.ReadAttribute(someNode0, "attr9", false), "2.000000");
 }
 
+TEST(ParameterTest, VariantValuesStayConsistent)
+{
+    pugi::xml_document xml_doc;
+    pugi::xml_node     declarations = xml_doc.append_child("ParameterDeclarations");
+    for (const auto& entry : {std::array<const char*, 3>{"number", "double", "1.25"},
+                              std::array<const char*, 3>{"flag", "boolean", "true"},
+                              std::array<const char*, 3>{"text", "string", "initial"}})
+    {
+        pugi::xml_node declaration                    = declarations.append_child("ParameterDeclaration");
+        declaration.append_attribute("name")          = entry[0];
+        declaration.append_attribute("parameterType") = entry[1];
+        declaration.append_attribute("value")         = entry[2];
+    }
+
+    Parameters params;
+    params.parseGlobalParameterDeclarations(declarations);
+
+    double number = 0.0;
+    ASSERT_EQ(params.getParameterValue("number", number), 0);
+    EXPECT_DOUBLE_EQ(number, 1.25);
+    EXPECT_EQ(params.setParameterValue("number", true), -1);
+    EXPECT_EQ(params.getParameterValue("number", number), 0);
+    EXPECT_DOUBLE_EQ(number, 1.25);
+
+    ASSERT_EQ(params.setParameter("number", "3.5"), 0);
+    EXPECT_EQ(params.getParameterValue("number", number), 0);
+    EXPECT_DOUBLE_EQ(number, 3.5);
+    EXPECT_FALSE(params.getParameterEntry("number")->dirty);
+
+    ASSERT_EQ(params.setParameterValue("flag", false), 0);
+    EXPECT_EQ(params.getParameterEntry("flag")->str_value, "false");
+    bool flag = true;
+    ASSERT_EQ(params.getParameterValue("flag", flag), 0);
+    EXPECT_FALSE(flag);
+    flag = true;
+    ASSERT_EQ(params.setParameterValue("flag", flag), 0);
+    EXPECT_EQ(params.getParameterEntry("flag")->str_value, "true");
+
+    ASSERT_EQ(params.setParameter("text", "updated"), 0);
+    std::string text;
+    ASSERT_EQ(params.getParameterValue("text", text), 0);
+    EXPECT_EQ(text, "updated");
+    ASSERT_EQ(params.setParameterValue("text", "typed"), 0);
+    const char* borrowed = nullptr;
+    ASSERT_EQ(params.getParameterValue("text", borrowed), 0);
+    EXPECT_STREQ(borrowed, "typed");
+    EXPECT_EQ(params.setParameterValue("text", static_cast<const char*>(nullptr)), -1);
+    EXPECT_EQ(params.getParameterEntry("text")->str_value, "typed");
+}
+
 // Verify additional declarations of the same parameter will overwrite the previous one
 TEST(ParameterTest, KeepLastParameterValueTest)
 {
@@ -1891,9 +1940,9 @@ TEST(ParameterTest, KeepLastParameterValueTest)
     ASSERT_EQ(se->entities_.object_.size(), 1);
     ASSERT_EQ(se->GetScenarioReader()->parameters.GetNumberOfParameters(), 2);
     EXPECT_STREQ(se->GetScenarioReader()->parameters.parameterDeclarations_.Parameter[0].name.c_str(), "posX");
-    EXPECT_NEAR(se->GetScenarioReader()->parameters.parameterDeclarations_.Parameter[0].value._double, 20.0, 1e-3);
+    EXPECT_NEAR(std::get<double>(se->GetScenarioReader()->parameters.parameterDeclarations_.Parameter[0].value), 20.0, 1e-3);
     EXPECT_STREQ(se->GetScenarioReader()->parameters.parameterDeclarations_.Parameter[1].name.c_str(), "posX");
-    EXPECT_NEAR(se->GetScenarioReader()->parameters.parameterDeclarations_.Parameter[1].value._double, 10.0, 1e-3);
+    EXPECT_NEAR(std::get<double>(se->GetScenarioReader()->parameters.parameterDeclarations_.Parameter[1].value), 10.0, 1e-3);
 
     scenario_step(se, 0.0);
 
@@ -1911,7 +1960,7 @@ TEST(VariableTest, TestMultipleAndAddVariableValue)
     ASSERT_EQ(se->entities_.object_.size(), 1);
     ASSERT_EQ(se->GetScenarioReader()->variables.GetNumberOfParameters(), 1);
     EXPECT_STREQ(se->GetScenarioReader()->variables.parameterDeclarations_.Parameter[0].name.c_str(), "MyVariable1");
-    EXPECT_EQ(se->GetScenarioReader()->variables.parameterDeclarations_.Parameter[0].value._int, 4);
+    EXPECT_EQ(std::get<int>(se->GetScenarioReader()->variables.parameterDeclarations_.Parameter[0].value), 4);
 
     scenario_step(se, 0.0);
 
@@ -1924,7 +1973,7 @@ TEST(VariableTest, TestMultipleAndAddVariableValue)
         scenario_step(se, dt);
     }
 
-    EXPECT_EQ(se->GetScenarioReader()->variables.parameterDeclarations_.Parameter[0].value._int, 19);  // 4 * 3 + 7
+    EXPECT_EQ(std::get<int>(se->GetScenarioReader()->variables.parameterDeclarations_.Parameter[0].value), 19);  // 4 * 3 + 7
     EXPECT_NEAR(se->entities_.object_[0]->pos_.GetX(), 89.1488, 1e-3);
     EXPECT_NEAR(se->entities_.object_[0]->pos_.GetY(), -1.5349, 1e-3);
     EXPECT_NEAR(se->entities_.object_[0]->GetSpeed(), 0.0, 1e-3);

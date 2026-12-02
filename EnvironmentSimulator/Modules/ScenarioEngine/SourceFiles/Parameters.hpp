@@ -17,6 +17,7 @@
 #include "OSCParameterDeclarations.hpp"
 #include <vector>
 #include <stack>
+#include <type_traits>
 
 namespace scenarioengine
 {
@@ -24,6 +25,31 @@ namespace scenarioengine
 
     class Parameters
     {
+        template <typename T>
+        static constexpr OSCParameterDeclarations::ParameterType ParameterTypeFor()
+        {
+            if constexpr (std::is_same_v<T, int>)
+            {
+                return OSCParameterDeclarations::ParameterType::PARAM_TYPE_INTEGER;
+            }
+            else if constexpr (std::is_same_v<T, double>)
+            {
+                return OSCParameterDeclarations::ParameterType::PARAM_TYPE_DOUBLE;
+            }
+            else if constexpr (std::is_same_v<T, std::string> || std::is_same_v<T, const char*> || std::is_same_v<T, char*>)
+            {
+                return OSCParameterDeclarations::ParameterType::PARAM_TYPE_STRING;
+            }
+            else if constexpr (std::is_same_v<T, bool>)
+            {
+                return OSCParameterDeclarations::ParameterType::PARAM_TYPE_BOOL;
+            }
+            else
+            {
+                return OSCParameterDeclarations::ParameterType::PARAM_TYPE_NONE;
+            }
+        }
+
     public:
         Parameters()
         {
@@ -45,18 +71,71 @@ namespace scenarioengine
 
         int         GetNumberOfParameters();
         const char* GetParameterName(int index, OSCParameterDeclarations::ParameterType* type);
-        int         setParameterValue(std::string name, const void* value);
         int         setParameterValueByString(std::string name, std::string value);
-        int         setParameterValue(std::string name, int value);
-        int         setParameterValue(std::string name, double value);
-        int         setParameterValue(std::string name, const char* value);
-        int         setParameterValue(std::string name, bool value);
-        int         getParameterValue(std::string name, void* value);
-        int         getParameterValueInt(std::string name, int& value);
-        int         getParameterValueDouble(std::string name, double& value);
-        int         getParameterValueString(std::string name, const char*& value);
-        int         getParameterValueBool(std::string name, bool& value);
-        std::string getParameterValueAsString(std::string name);
+
+        template <
+            typename T,
+            std::enable_if_t<ParameterTypeFor<T>() != OSCParameterDeclarations::ParameterType::PARAM_TYPE_NONE && !std::is_same_v<T, char*>, int> = 0>
+        int getParameterValue(const std::string& name, T& value)
+        {
+            OSCParameterDeclarations::ParameterStruct* ps = getParameterEntry(name);
+            if (!ps || ps->type != ParameterTypeFor<T>())
+            {
+                return -1;
+            }
+
+            if constexpr (std::is_same_v<T, const char*>)
+            {
+                if (!std::holds_alternative<std::string>(ps->value))
+                {
+                    return -1;
+                }
+                value = ps->str_value.c_str();
+            }
+            else
+            {
+                const T* stored = std::get_if<T>(&ps->value);
+                if (!stored)
+                {
+                    return -1;
+                }
+                value = *stored;
+            }
+            return 0;
+        }
+
+        template <typename T, std::enable_if_t<ParameterTypeFor<T>() != OSCParameterDeclarations::ParameterType::PARAM_TYPE_NONE, int> = 0>
+        int setParameterValue(std::string name, T value)
+        {
+            OSCParameterDeclarations::ParameterStruct* ps = getParameterEntry(name);
+            if (!ps || ps->type != ParameterTypeFor<T>())
+            {
+                return -1;
+            }
+
+            if constexpr (std::is_same_v<T, const char*> || std::is_same_v<T, char*>)
+            {
+                return value ? setParameterValue(name, std::string(value)) : -1;
+            }
+            else
+            {
+                ps->value = value;
+                if constexpr (std::is_same_v<T, std::string>)
+                {
+                    ps->str_value = value;
+                }
+                else if constexpr (std::is_same_v<T, bool>)
+                {
+                    ps->str_value = value ? "true" : "false";
+                }
+                else
+                {
+                    ps->str_value = std::to_string(value);
+                }
+                ps->dirty = true;
+                return 0;
+            }
+        }
 
         std::string ResolveParametersInString(std::string str);
 

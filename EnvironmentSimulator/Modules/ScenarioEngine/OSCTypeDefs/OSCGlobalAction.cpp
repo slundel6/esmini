@@ -148,7 +148,7 @@ void VariableAddAction::Start(double simTime)
     {
         LOG_INFO("Add variable {} += {:.0f}", name_, value_);
         int v = 0;
-        variables_->getParameterValueInt(name_, v);
+        variables_->getParameterValue(name_, v);
         v += static_cast<int>(value_);
         variables_->setParameterValue(name_, v);
     }
@@ -156,7 +156,7 @@ void VariableAddAction::Start(double simTime)
     {
         LOG_INFO("Add variable {} += {}", name_, value_);
         double v = 0.0;
-        variables_->getParameterValueDouble(name_, v);
+        variables_->getParameterValue(name_, v);
         v += value_;
         variables_->setParameterValue(name_, v);
     }
@@ -177,14 +177,14 @@ void VariableMultiplyByAction::Start(double simTime)
     if (ps->type == OSCParameterDeclarations::ParameterType::PARAM_TYPE_INTEGER)
     {
         int v = 0;
-        variables_->getParameterValueInt(name_, v);
+        variables_->getParameterValue(name_, v);
         v = static_cast<int>(v * value_);
         variables_->setParameterValue(name_, v);
     }
     else if (ps->type == OSCParameterDeclarations::ParameterType::PARAM_TYPE_DOUBLE)
     {
         double v = 0.0;
-        variables_->getParameterValueDouble(name_, v);
+        variables_->getParameterValue(name_, v);
         v *= value_;
         variables_->setParameterValue(name_, v);
     }

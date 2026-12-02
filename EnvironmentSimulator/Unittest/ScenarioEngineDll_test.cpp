@@ -4423,6 +4423,24 @@ TEST(ParameterTest, GetTypedParameterValues)
     retVal = SE_GetParameterString("DoesNotExist", &strVar);
     EXPECT_EQ(retVal, -1);
 
+    double doubleValue = 0.0;
+    param.name         = "DummyParameter";
+    param.value        = &doubleValue;
+    ASSERT_EQ(SE_GetParameter(&param), 0);
+    EXPECT_DOUBLE_EQ(doubleValue, 2.0);
+    doubleValue = 4.5;
+    ASSERT_EQ(SE_SetParameter(param), 0);
+    ASSERT_EQ(SE_GetParameterDouble("DummyParameter", &doubleValue), 0);
+    EXPECT_DOUBLE_EQ(doubleValue, 4.5);
+
+    std::string stringValue = "generic";
+    param.name              = "DummyParameter3";
+    param.value             = &stringValue;
+    ASSERT_EQ(SE_SetParameter(param), 0);
+    stringValue.clear();
+    ASSERT_EQ(SE_GetParameter(&param), 0);
+    EXPECT_EQ(stringValue, "generic");
+
     SE_Close();
 }
 

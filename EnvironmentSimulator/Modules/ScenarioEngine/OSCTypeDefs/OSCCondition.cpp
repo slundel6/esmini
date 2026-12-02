@@ -617,19 +617,19 @@ bool TrigByParameter::CheckCondition(double sim_time)
 
     if (pe->type == OSCParameterDeclarations::ParameterType::PARAM_TYPE_INTEGER)
     {
-        result = EvaluateRule(pe->value._int, strtoi(value_), rule_);
+        result = EvaluateRule(std::get<int>(pe->value), strtoi(value_), rule_);
     }
     else if (pe->type == OSCParameterDeclarations::ParameterType::PARAM_TYPE_DOUBLE)
     {
-        result = EvaluateRule(pe->value._double, strtod(value_), rule_);
+        result = EvaluateRule(std::get<double>(pe->value), strtod(value_), rule_);
     }
     else if (pe->type == OSCParameterDeclarations::ParameterType::PARAM_TYPE_STRING)
     {
-        result = EvaluateRule(pe->value._string, value_, rule_);
+        result = EvaluateRule(std::get<std::string>(pe->value), value_, rule_);
     }
     else if (pe->type == OSCParameterDeclarations::ParameterType::PARAM_TYPE_BOOL)
     {
-        result = EvaluateRule(pe->value._bool, value_ == "true" ? true : false, rule_);
+        result = EvaluateRule(std::get<bool>(pe->value), value_ == "true" ? true : false, rule_);
     }
     else
     {
@@ -642,7 +642,7 @@ bool TrigByParameter::CheckCondition(double sim_time)
 std::string TrigByParameter::GetAdditionalLogInfo()
 {
     OSCParameterDeclarations::ParameterStruct* pe = parameters_->getParameterEntry(parameterRef_);
-    return fmt::format("{} {} {} {}, edge: {}", parameterRef_, pe ? pe->value._string : "NOT_FOUND", Rule2Str(rule_), value_, Edge2Str());
+    return fmt::format("{} {} {} {}, edge: {}", parameterRef_, pe ? pe->str_value : "NOT_FOUND", Rule2Str(rule_), value_, Edge2Str());
 }
 
 bool TrigByVariable::CheckCondition(double sim_time)
@@ -662,19 +662,19 @@ bool TrigByVariable::CheckCondition(double sim_time)
 
     if (pe->type == OSCParameterDeclarations::ParameterType::PARAM_TYPE_INTEGER)
     {
-        result = EvaluateRule(pe->value._int, strtoi(value_), rule_);
+        result = EvaluateRule(std::get<int>(pe->value), strtoi(value_), rule_);
     }
     else if (pe->type == OSCParameterDeclarations::ParameterType::PARAM_TYPE_DOUBLE)
     {
-        result = EvaluateRule(pe->value._double, strtod(value_), rule_);
+        result = EvaluateRule(std::get<double>(pe->value), strtod(value_), rule_);
     }
     else if (pe->type == OSCParameterDeclarations::ParameterType::PARAM_TYPE_STRING)
     {
-        result = EvaluateRule(pe->value._string, value_, rule_);
+        result = EvaluateRule(std::get<std::string>(pe->value), value_, rule_);
     }
     else if (pe->type == OSCParameterDeclarations::ParameterType::PARAM_TYPE_BOOL)
     {
-        result = EvaluateRule(pe->value._bool, value_ == "true" ? true : false, rule_);
+        result = EvaluateRule(std::get<bool>(pe->value), value_ == "true" ? true : false, rule_);
     }
     else
     {
@@ -687,7 +687,7 @@ bool TrigByVariable::CheckCondition(double sim_time)
 std::string TrigByVariable::GetAdditionalLogInfo()
 {
     OSCParameterDeclarations::ParameterStruct* ve = variables_->getParameterEntry(variableRef_);
-    return fmt::format("variable {} {} {} {}, edge: {}", variableRef_, ve ? ve->value._string : "NOT_FOUND", Rule2Str(rule_), value_, Edge2Str());
+    return fmt::format("variable {} {} {} {}, edge: {}", variableRef_, ve ? ve->str_value : "NOT_FOUND", Rule2Str(rule_), value_, Edge2Str());
 }
 
 void TrigByTrafficSignal::SetSignal()

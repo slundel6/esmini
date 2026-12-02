@@ -193,6 +193,8 @@ namespace scenarioengine
         void        UpdateCSV_Log();
         int         GetNumberOfParameters();
         const char *GetParameterName(int index, OSCParameterDeclarations::ParameterType *type);
+        static int  SetParameterValueFromPointer(Parameters &parameters, const char *name, const void *value);
+        static int  GetParameterValueToPointer(Parameters &parameters, const char *name, void *value);
         int         SetParameterValue(const char *name, const void *value);
         int         GetParameterValue(const char *name, void *value);
         int         GetParameterValueInt(const char *name, int &value);
