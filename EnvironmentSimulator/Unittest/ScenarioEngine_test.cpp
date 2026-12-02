@@ -15,6 +15,8 @@
 #include "ControllerALKS_R157SM.hpp"
 #include "ControllerInteractive.hpp"
 #include "OSCParameterDistribution.hpp"
+#include "OSCCondition.hpp"
+#include "OSCGlobalAction.hpp"
 #include "pugixml.hpp"
 #include "simple_expr.h"
 
@@ -1825,10 +1827,9 @@ TEST(ParameterTest, ResolveParameterTest)
 {
     Parameters& params = ScenarioReader::parameters;
 
-    params.parameterDeclarations_.Parameter.push_back({"speed", OSCParameterDeclarations::ParameterType::PARAM_TYPE_DOUBLE, {0, 5.0, "5.0", false}});
-    params.parameterDeclarations_.Parameter.push_back({"acc", OSCParameterDeclarations::ParameterType::PARAM_TYPE_DOUBLE, {0, 3.0, "3.0", false}});
-    params.parameterDeclarations_.Parameter.push_back(
-        {"turnsignal", OSCParameterDeclarations::ParameterType::PARAM_TYPE_DOUBLE, {0, 0.0, "true", true}});
+    params.parameterDeclarations_.Parameter.push_back({"speed", OSCParameterDeclarations::ParameterType::PARAM_TYPE_DOUBLE, 5.0, "5.0"});
+    params.parameterDeclarations_.Parameter.push_back({"acc", OSCParameterDeclarations::ParameterType::PARAM_TYPE_DOUBLE, 3.0, "3.0"});
+    params.parameterDeclarations_.Parameter.push_back({"turnsignal", OSCParameterDeclarations::ParameterType::PARAM_TYPE_DOUBLE, 0, "true", true});
 
     ASSERT_EQ(params.ResolveParametersInString("$speed + 1.0"), "5.0 + 1.0");
     ASSERT_EQ(params.ResolveParametersInString("$speed $acc"), "5.0 3.0");
@@ -1883,6 +1884,285 @@ TEST(ParameterTest, ParseParameterTest)
     ASSERT_EQ(params.ReadAttribute(someNode0, "attr9", false), "2.000000");
 }
 
+TEST(ParameterTest, VariantValuesStayConsistent)
+{
+    pugi::xml_document xml_doc;
+    pugi::xml_node     declarations = xml_doc.append_child("ParameterDeclarations");
+    for (const auto& entry : {std::array<const char*, 3>{"number", "double", "1.25"},
+                              std::array<const char*, 3>{"flag", "boolean", "true"},
+                              std::array<const char*, 3>{"text", "string", "initial"}})
+    {
+        pugi::xml_node declaration                    = declarations.append_child("ParameterDeclaration");
+        declaration.append_attribute("name")          = entry[0];
+        declaration.append_attribute("parameterType") = entry[1];
+        declaration.append_attribute("value")         = entry[2];
+    }
+
+    Parameters params;
+    params.parseGlobalParameterDeclarations(declarations);
+
+    double number = 0.0;
+    ASSERT_EQ(params.getParameterValue("number", number), 0);
+    EXPECT_DOUBLE_EQ(number, 1.25);
+    EXPECT_EQ(params.setParameterValue("number", true), -1);
+    EXPECT_FALSE(params.getParameterEntry("number")->dirty);
+    EXPECT_EQ(params.getParameterValue("number", number), 0);
+    EXPECT_DOUBLE_EQ(number, 1.25);
+    const char* wrong_type = "unchanged";
+    EXPECT_EQ(params.getParameterValue("number", wrong_type), -1);
+    EXPECT_STREQ(wrong_type, "unchanged");
+
+    ASSERT_EQ(params.setParameter("number", "3.5"), 0);
+    EXPECT_EQ(params.getParameterValue("number", number), 0);
+    EXPECT_DOUBLE_EQ(number, 3.5);
+    EXPECT_FALSE(params.getParameterEntry("number")->dirty);
+
+    ASSERT_EQ(params.setParameterValue("flag", false), 0);
+    EXPECT_EQ(params.getParameterEntry("flag")->str_value, "false");
+    bool flag = true;
+    ASSERT_EQ(params.getParameterValue("flag", flag), 0);
+    EXPECT_FALSE(flag);
+    flag = true;
+    ASSERT_EQ(params.setParameterValue("flag", flag), 0);
+    EXPECT_EQ(params.getParameterEntry("flag")->str_value, "true");
+
+    ASSERT_EQ(params.setParameter("text", "updated"), 0);
+    std::string text;
+    ASSERT_EQ(params.getParameterValue("text", text), 0);
+    EXPECT_EQ(text, "updated");
+    ASSERT_EQ(params.setParameterValue("text", "typed"), 0);
+    const char* borrowed = nullptr;
+    ASSERT_EQ(params.getParameterValue("text", borrowed), 0);
+    EXPECT_STREQ(borrowed, "typed");
+    EXPECT_EQ(params.setParameterValue("text", static_cast<const char*>(nullptr)), -1);
+    EXPECT_EQ(params.getParameterEntry("text")->str_value, "typed");
+}
+
+TEST(ParameterTest, ValueConstraints)
+{
+    Parameters& params = ScenarioReader::parameters;
+    params.Clear();
+    pugi::xml_document doc;
+    ASSERT_TRUE(doc.load_string(R"(
+        <ParameterDeclarations>
+          <ParameterDeclaration name="limit" parameterType="double" value="10"/>
+          <ParameterDeclaration name="number" parameterType="double" value="5">
+            <ConstraintGroup>
+              <ValueConstraint rule="greaterOrEqual" value="2"/>
+              <ValueConstraint rule="lessThan" value="${$limit + 1}"/>
+            </ConstraintGroup>
+            <ConstraintGroup><ValueConstraint rule="equalTo" value="20"/></ConstraintGroup>
+          </ParameterDeclaration>
+          <ParameterDeclaration name="text" parameterType="string" value="hello">
+            <ConstraintGroup><ValueConstraint rule="notEqualTo" value="world"/></ConstraintGroup>
+          </ParameterDeclaration>
+          <ParameterDeclaration name="flag" parameterType="boolean" value="1">
+            <ConstraintGroup><ValueConstraint rule="equalTo" value="true"/></ConstraintGroup>
+          </ParameterDeclaration>
+          <ParameterDeclaration name="time" parameterType="dateTime" value="2025-01-01T10:00:00.123Z">
+            <ConstraintGroup><ValueConstraint rule="equalTo" value="2025-01-01T11:00:00.1230+01:00"/></ConstraintGroup>
+          </ParameterDeclaration>
+          <ParameterDeclaration name="count" parameterType="unsignedInt" value="4294967295">
+            <ConstraintGroup><ValueConstraint rule="greaterThan" value="4294967294"/></ConstraintGroup>
+          </ParameterDeclaration>
+        </ParameterDeclarations>)"));
+    pugi::xml_node declarations = doc.child("ParameterDeclarations");
+    params.parseGlobalParameterDeclarations(declarations);
+    EXPECT_NO_THROW(params.validateValueConstraints(declarations));
+
+    ASSERT_EQ(params.setParameterValue("number", 20.0), 0);
+    EXPECT_NO_THROW(params.validateValueConstraints(declarations));
+    ASSERT_EQ(params.setParameterValue("number", 11.0), 0);
+    EXPECT_THROW(params.validateValueConstraints(declarations), std::runtime_error);
+    ASSERT_EQ(params.setParameterValue("number", 5.0), 0);
+
+    pugi::xml_node time_constraint =
+        declarations.find_child_by_attribute("ParameterDeclaration", "name", "time").child("ConstraintGroup").child("ValueConstraint");
+    time_constraint.attribute("value") = "2025-01-01T10:00:00.124Z";
+    EXPECT_THROW(params.validateValueConstraints(declarations), std::runtime_error);
+    time_constraint.attribute("rule") = "notEqualTo";
+    EXPECT_NO_THROW(params.validateValueConstraints(declarations));
+    time_constraint.attribute("rule") = "lessThan";
+    EXPECT_THROW(params.validateValueConstraints(declarations), std::runtime_error);
+    params.Clear();
+}
+
+TEST(ParameterTest, LocalValueConstraintsAndInvalidDefinitions)
+{
+    Parameters& params = ScenarioReader::parameters;
+    params.Clear();
+    pugi::xml_document doc;
+    ASSERT_TRUE(doc.load_string(R"(
+        <ParameterDeclarations>
+          <ParameterDeclaration name="local" parameterType="integer" value="3">
+            <ConstraintGroup><ValueConstraint rule="lessOrEqual" value="4"/></ConstraintGroup>
+          </ParameterDeclaration>
+        </ParameterDeclarations>)"));
+    pugi::xml_node                            declarations = doc.child("ParameterDeclarations");
+    OSCParameterDeclarations::ParameterStruct assignment;
+    assignment.name      = "local";
+    assignment.str_value = "5";
+    params.catalog_param_assignments.push_back(assignment);
+    EXPECT_THROW(params.addParameterDeclarations(declarations), std::runtime_error);
+    params.Clear();
+    assignment.str_value = "4";
+    params.catalog_param_assignments.push_back(assignment);
+    EXPECT_NO_THROW(params.addParameterDeclarations(declarations));
+    params.RestoreParameterDeclarations();
+
+    pugi::xml_node constraint     = declarations.child("ParameterDeclaration").child("ConstraintGroup").child("ValueConstraint");
+    constraint.attribute("value") = "${1 + 2}";
+    constraint.attribute("rule")  = "equalTo";
+    EXPECT_NO_THROW(params.addParameterDeclarations(declarations));
+    params.RestoreParameterDeclarations();
+    constraint.attribute("value") = "4";
+    constraint.attribute("rule")  = "invalid";
+    EXPECT_THROW(params.addParameterDeclarations(declarations), std::runtime_error);
+    params.Clear();
+    declarations.child("ParameterDeclaration").child("ConstraintGroup").remove_child("ValueConstraint");
+    EXPECT_THROW(params.addParameterDeclarations(declarations), std::runtime_error);
+    params.Clear();
+}
+
+TEST(ParameterTest, ValueConstraintsMatchParameterConditions)
+{
+    Parameters& params = ScenarioReader::parameters;
+    params.Clear();
+    pugi::xml_document doc;
+    ASSERT_TRUE(doc.load_string(R"(
+        <ParameterDeclarations>
+          <ParameterDeclaration name="number" parameterType="double" value="1">
+            <ConstraintGroup><ValueConstraint rule="equalTo" value="1"/></ConstraintGroup>
+          </ParameterDeclaration>
+        </ParameterDeclarations>)"));
+    pugi::xml_node declarations = doc.child("ParameterDeclarations");
+    pugi::xml_node constraint   = declarations.child("ParameterDeclaration").child("ConstraintGroup").child("ValueConstraint");
+    params.parseGlobalParameterDeclarations(declarations);
+
+    TrigByParameter condition;
+    condition.parameters_                                   = &params;
+    condition.parameterRef_                                 = "number";
+    const std::array<std::pair<const char*, Rule>, 6> rules = {{{"equalTo", Rule::EQUAL_TO},
+                                                                {"notEqualTo", Rule::NOT_EQUAL_TO},
+                                                                {"greaterThan", Rule::GREATER_THAN},
+                                                                {"greaterOrEqual", Rule::GREATER_OR_EQUAL},
+                                                                {"lessThan", Rule::LESS_THAN},
+                                                                {"lessOrEqual", Rule::LESS_OR_EQUAL}}};
+    TrigByVariable                                    variable_condition;
+    variable_condition.variables_   = &params;
+    variable_condition.variableRef_ = "number";
+    for (const auto& entry : rules)
+    {
+        constraint.attribute("rule") = entry.first;
+        condition.rule_              = entry.second;
+        variable_condition.rule_     = entry.second;
+        for (const char* value : {"1", "1.0000005", "1.000002", "0.9999995", "0.999998"})
+        {
+            constraint.attribute("value") = value;
+            condition.value_              = value;
+            variable_condition.value_     = value;
+            EXPECT_EQ(variable_condition.CheckCondition(0), condition.CheckCondition(0));
+            if (condition.CheckCondition(0))
+                EXPECT_NO_THROW(params.validateValueConstraints(declarations)) << entry.first << " " << value;
+            else
+                EXPECT_THROW(params.validateValueConstraints(declarations), std::runtime_error) << entry.first << " " << value;
+        }
+    }
+    params.Clear();
+}
+
+TEST(ParameterTest, ConstraintsUseStartupCallbackValues)
+{
+    pugi::xml_document doc;
+    ASSERT_TRUE(doc.load_file("../../../EnvironmentSimulator/Unittest/xosc/parameter_overwrite.xosc"));
+    pugi::xml_node declaration                    = doc.child("OpenSCENARIO").child("ParameterDeclarations").append_child("ParameterDeclaration");
+    declaration.append_attribute("name")          = "constrained";
+    declaration.append_attribute("parameterType") = "double";
+    declaration.append_attribute("value")         = "0";
+    pugi::xml_node constraint                     = declaration.append_child("ConstraintGroup").append_child("ValueConstraint");
+    constraint.append_attribute("rule")           = "greaterThan";
+    constraint.append_attribute("value")          = "1";
+
+    RegisterParameterDeclarationCallback([](void*) { ScenarioReader::parameters.setParameterValue("constrained", 2.0); }, nullptr);
+    {
+        ScenarioEngine engine(doc);
+        EXPECT_EQ(ScenarioReader::parameters.getParameterEntry("constrained")->str_value, "2.000000");
+    }
+    RegisterParameterDeclarationCallback(nullptr, nullptr);
+}
+
+TEST(ParameterTest, DateTimeAndUnsignedValues)
+{
+    pugi::xml_document xml_doc;
+    pugi::xml_node     declarations = xml_doc.append_child("ParameterDeclarations");
+    for (const auto& entry : {std::array<const char*, 3>{"count", "unsignedInt", "4294967295"},
+                              std::array<const char*, 3>{"small", "unsignedShort", "65535"},
+                              std::array<const char*, 3>{"time", "dateTime", "2025-01-01T10:00:00Z"}})
+    {
+        pugi::xml_node declaration                    = declarations.append_child("ParameterDeclaration");
+        declaration.append_attribute("name")          = entry[0];
+        declaration.append_attribute("parameterType") = entry[1];
+        declaration.append_attribute("value")         = entry[2];
+    }
+    Parameters params;
+    params.parseGlobalParameterDeclarations(declarations);
+
+    unsigned int   count = 0;
+    unsigned short small = 0;
+    std::string    time;
+    ASSERT_EQ(params.getParameterValue("count", count), 0);
+    EXPECT_EQ(count, 4294967295u);
+    ASSERT_EQ(params.getParameterValue("small", small), 0);
+    EXPECT_EQ(small, 65535u);
+    ASSERT_EQ(params.getParameterValue("time", time), 0);
+    EXPECT_EQ(time, "2025-01-01T10:00:00Z");
+    EXPECT_EQ(params.setParameterValueByString("count", "4294967296"), 0);
+    EXPECT_EQ(params.setParameterValueByString("small", "-1"), 0);
+    EXPECT_EQ(params.setParameterValue("time", "2025-02-29T10:00:00Z"), -1);
+    EXPECT_EQ(params.getParameterValue("count", count), 0);
+    EXPECT_EQ(count, 0u);
+    ASSERT_EQ(params.getParameterValue("small", small), 0);
+    EXPECT_EQ(small, 65535u);
+    EXPECT_EQ(params.getParameterValue("time", time), 0);
+    EXPECT_EQ(time, "2025-01-01T10:00:00Z");
+
+    ASSERT_EQ(params.setParameterValue("count", 42u), 0);
+    ASSERT_EQ(params.setParameterValue("small", static_cast<unsigned short>(10)), 0);
+    ASSERT_EQ(params.setParameterValue("time", "2025-01-01T11:00:00+01:00"), 0);
+    EXPECT_EQ(params.getParameterEntry("time")->str_value, "2025-01-01T11:00:00+01:00");
+    const char* borrowed_time = nullptr;
+    ASSERT_EQ(params.getParameterValue("time", borrowed_time), 0);
+    EXPECT_STREQ(borrowed_time, "2025-01-01T11:00:00+01:00");
+
+    TrigByParameter condition;
+    condition.parameters_   = &params;
+    condition.parameterRef_ = "time";
+    condition.value_        = "2025-01-01T10:00:00";
+    condition.rule_         = Rule::EQUAL_TO;
+    EXPECT_TRUE(condition.CheckCondition(0));
+    condition.value_ = "2025-01-01T10:00:00.001Z";
+    EXPECT_TRUE(condition.CheckCondition(0));
+    condition.value_ = "2025-01-01T10:00:01Z";
+    condition.rule_  = Rule::LESS_THAN;
+    EXPECT_TRUE(condition.CheckCondition(0));
+    condition.parameterRef_ = "count";
+    condition.value_        = "41";
+    condition.rule_         = Rule::GREATER_THAN;
+    EXPECT_TRUE(condition.CheckCondition(0));
+
+    VariableAddAction add(nullptr);
+    add.variables_ = &params;
+    add.name_      = "small";
+    add.value_     = 3;
+    add.Start(0);
+    ASSERT_EQ(params.getParameterValue("small", small), 0);
+    EXPECT_EQ(small, 13u);
+    add.value_ = -14;
+    add.Start(0);
+    ASSERT_EQ(params.getParameterValue("small", small), 0);
+    EXPECT_EQ(small, 13u);
+}
+
 // Verify additional declarations of the same parameter will overwrite the previous one
 TEST(ParameterTest, KeepLastParameterValueTest)
 {
@@ -1891,9 +2171,9 @@ TEST(ParameterTest, KeepLastParameterValueTest)
     ASSERT_EQ(se->entities_.object_.size(), 1);
     ASSERT_EQ(se->GetScenarioReader()->parameters.GetNumberOfParameters(), 2);
     EXPECT_STREQ(se->GetScenarioReader()->parameters.parameterDeclarations_.Parameter[0].name.c_str(), "posX");
-    EXPECT_NEAR(se->GetScenarioReader()->parameters.parameterDeclarations_.Parameter[0].value._double, 20.0, 1e-3);
+    EXPECT_NEAR(std::get<double>(se->GetScenarioReader()->parameters.parameterDeclarations_.Parameter[0].value), 20.0, 1e-3);
     EXPECT_STREQ(se->GetScenarioReader()->parameters.parameterDeclarations_.Parameter[1].name.c_str(), "posX");
-    EXPECT_NEAR(se->GetScenarioReader()->parameters.parameterDeclarations_.Parameter[1].value._double, 10.0, 1e-3);
+    EXPECT_NEAR(std::get<double>(se->GetScenarioReader()->parameters.parameterDeclarations_.Parameter[1].value), 10.0, 1e-3);
 
     scenario_step(se, 0.0);
 
@@ -1911,7 +2191,7 @@ TEST(VariableTest, TestMultipleAndAddVariableValue)
     ASSERT_EQ(se->entities_.object_.size(), 1);
     ASSERT_EQ(se->GetScenarioReader()->variables.GetNumberOfParameters(), 1);
     EXPECT_STREQ(se->GetScenarioReader()->variables.parameterDeclarations_.Parameter[0].name.c_str(), "MyVariable1");
-    EXPECT_EQ(se->GetScenarioReader()->variables.parameterDeclarations_.Parameter[0].value._int, 4);
+    EXPECT_EQ(std::get<int>(se->GetScenarioReader()->variables.parameterDeclarations_.Parameter[0].value), 4);
 
     scenario_step(se, 0.0);
 
@@ -1924,7 +2204,7 @@ TEST(VariableTest, TestMultipleAndAddVariableValue)
         scenario_step(se, dt);
     }
 
-    EXPECT_EQ(se->GetScenarioReader()->variables.parameterDeclarations_.Parameter[0].value._int, 19);  // 4 * 3 + 7
+    EXPECT_EQ(std::get<int>(se->GetScenarioReader()->variables.parameterDeclarations_.Parameter[0].value), 19);  // 4 * 3 + 7
     EXPECT_NEAR(se->entities_.object_[0]->pos_.GetX(), 89.1488, 1e-3);
     EXPECT_NEAR(se->entities_.object_[0]->pos_.GetY(), -1.5349, 1e-3);
     EXPECT_NEAR(se->entities_.object_[0]->GetSpeed(), 0.0, 1e-3);
@@ -3395,6 +3675,63 @@ TEST(DistributionTest, TestStochasticDistributionReproducibility)
     {
         EXPECT_EQ(dist.GetParamValue(parameter), samples.front()[parameter]);
     }
+}
+
+TEST(DistributionTest, TestStochasticResampling)
+{
+    OSCParameterDistribution dist;
+    ASSERT_EQ(dist.Load("../../../resources/xosc/cut-in_parameter_set_stochastic.xosc"), 0);
+    ASSERT_EQ(dist.SetIndex(0), 0);
+
+    auto sample = [&dist]()
+    {
+        std::vector<std::string> values;
+        for (unsigned int i = 0; i < dist.GetNumParameters(); ++i)
+        {
+            values.push_back(dist.GetParamValue(i));
+        }
+        return values;
+    };
+
+    const auto initial = sample();
+    ASSERT_EQ(dist.Resample(), 0);
+    EXPECT_EQ(dist.GetIndex(), 0);
+    EXPECT_EQ(dist.GetRequestedIndex(), 0);
+    EXPECT_TRUE(dist.HasPendingResample());
+    const auto retry = sample();
+    EXPECT_NE(retry, initial);
+    EXPECT_EQ(sample(), retry);
+    ASSERT_EQ(dist.SetIndex(0), 0);
+    EXPECT_FALSE(dist.HasPendingResample());
+    EXPECT_EQ(sample(), retry);
+
+    ASSERT_EQ(dist.SetIndex(1), 0);
+    ASSERT_EQ(dist.SetIndex(0), 0);
+    EXPECT_EQ(sample(), initial);
+
+    ASSERT_EQ(dist.SetIndex(1), 0);
+    const auto next = sample();
+    ASSERT_EQ(dist.SetIndex(0), 0);
+    EXPECT_EQ(sample(), initial);
+    ASSERT_EQ(dist.Resample(), 0);
+    EXPECT_EQ(sample(), retry);
+    ASSERT_EQ(dist.IncrementIndex(), 1);
+    EXPECT_EQ(sample(), next);
+
+    for (unsigned int i = 0; i < 1000; ++i)
+    {
+        ASSERT_EQ(dist.Resample(), 0);
+        ASSERT_EQ(dist.SetIndex(1), 0);
+    }
+    EXPECT_EQ(dist.Resample(), -1);
+    EXPECT_FALSE(dist.HasPendingResample());
+    ASSERT_EQ(dist.IncrementIndex(), 2);
+    EXPECT_EQ(dist.Resample(), 0);
+
+    dist.Reset();
+    ASSERT_EQ(dist.Load("../../../resources/xosc/cut-in_parameter_set.xosc"), 0);
+    ASSERT_EQ(dist.SetIndex(0), 0);
+    EXPECT_EQ(dist.Resample(), -1);
 }
 
 class DistributionOpenDriveTest : public testing::Test
@@ -7170,12 +7507,12 @@ TEST(EnvironmentTest, TimeOfDayFormat)
     EXPECT_FALSE(IsValidDateTimeFormat(dateTime5));
     std::string dateTime6 = "2024-01-01T23:59:61.000+00:00";  // invalid second
     EXPECT_FALSE(IsValidDateTimeFormat(dateTime6));
-    std::string dateTime7 = "2024-01-01T23:59:59.1234+00:00";  // invalid milisec
-    EXPECT_FALSE(IsValidDateTimeFormat(dateTime7));
-    std::string dateTime8 = "2024-01-01T23:59:59.123+0:00";  // valid timezone (We dont check timezone at all)
-    EXPECT_TRUE(IsValidDateTimeFormat(dateTime8));
-    std::string dateTime9 = "2011-03-10T11:23:56.000+0100";  // valid timezone (We dont check timezone at all)
-    EXPECT_TRUE(IsValidDateTimeFormat(dateTime9));
+    std::string dateTime7 = "2024-01-01T23:59:59.1234+00:00";
+    EXPECT_TRUE(IsValidDateTimeFormat(dateTime7));
+    std::string dateTime8 = "2024-01-01T23:59:59.123+0:00";
+    EXPECT_FALSE(IsValidDateTimeFormat(dateTime8));
+    std::string dateTime9 = "2011-03-10T11:23:56.000+0100";
+    EXPECT_FALSE(IsValidDateTimeFormat(dateTime9));
     std::string yearMonthSwapped1 = "03-2023-10T12:00:00.000+00:00";  // MM-YYYY-DD
     EXPECT_FALSE(IsValidDateTimeFormat(yearMonthSwapped1));
     std::string yearDaySwapped1 = "10-03-2023T12:00:00.000+00:00";  // DD-MM-YYYY
@@ -7186,12 +7523,15 @@ TEST(EnvironmentTest, TimeOfDayFormat)
     EXPECT_FALSE(IsValidDateTimeFormat(wrongFromat1));
     std::string invalidFormat2 = "2023-11-15 10:30:00.123+05:30";  // Missing T
     EXPECT_FALSE(IsValidDateTimeFormat(invalidFormat2));
-    std::string invalidFormat3 = "2023-11-15T10:30:00.123+05:30Z";  // Valid timezone (We dont check timezone at all)
-    EXPECT_TRUE(IsValidDateTimeFormat(invalidFormat3));
+    std::string invalidFormat3 = "2023-11-15T10:30:00.123+05:30Z";
+    EXPECT_FALSE(IsValidDateTimeFormat(invalidFormat3));
     std::string invalidFormat4 = "2023-11-15T10:30:00.123+0530+05:30";  // Invalid timezone
     EXPECT_FALSE(IsValidDateTimeFormat(invalidFormat4));
     std::string invalidValue2 = "2023-11-31T10:30:00.123+05:30";  // Invalid day (November)
     EXPECT_FALSE(IsValidDateTimeFormat(invalidValue2));
+    EXPECT_TRUE(IsValidDateTimeFormat("2023-11-15T10:30:00Z"));
+    EXPECT_TRUE(IsValidDateTimeFormat("2023-11-15T10:30:00"));
+    EXPECT_FALSE(IsValidDateTimeFormat("2023-11-15T10:30:00+14:01"));
 }
 
 TEST(EnvironmentTest, SecondsSinceMidnight)
@@ -7210,6 +7550,7 @@ TEST(EnvironmentTest, SecondsSinceMidnight)
     EXPECT_EQ(GetSecondsSinceMidnight(dateTime6), 43200);
     std::string dateTime7 = "2023-11-15T00:00:00.000+00:00";
     EXPECT_EQ(GetSecondsSinceMidnight(dateTime7), 0);
+    EXPECT_EQ(GetSecondsSinceMidnight("2023-11-15T24:00:00Z"), 0);
 }
 
 TEST(EnvironmentTest, SecondsToFactor)
@@ -7228,21 +7569,22 @@ TEST(EnvironmentTest, SecondsToFactor)
 
 TEST(EnvironmentTest, EpochTime)
 {
-    // On these, we expect the same epoch time regardless of timezone, as we assume the input is local time
     std::string dateTime1 = "2023-11-15T10:30:00.123+05:30";
-    EXPECT_EQ(GetEpochTimeFromString(dateTime1), 1700044200);
+    EXPECT_EQ(GetEpochTimeFromString(dateTime1), 1700024400);
     std::string dateTime2 = "2023-11-15T00:00:00.123+05:30";
-    EXPECT_EQ(GetEpochTimeFromString(dateTime2), 1700006400);
+    EXPECT_EQ(GetEpochTimeFromString(dateTime2), 1699986600);
     std::string dateTime3 = "2023-11-15T23:59:59.123+05:30";
-    EXPECT_EQ(GetEpochTimeFromString(dateTime3), 1700092799);
+    EXPECT_EQ(GetEpochTimeFromString(dateTime3), 1700072999);
     std::string dateTime4 = "2023-11-15T12:00:00.000+05:30";
-    EXPECT_EQ(GetEpochTimeFromString(dateTime4), 1700049600);
+    EXPECT_EQ(GetEpochTimeFromString(dateTime4), 1700029800);
     std::string dateTime5 = "2023-11-15T12:00:00.000-05:30";
-    EXPECT_EQ(GetEpochTimeFromString(dateTime5), 1700049600);
+    EXPECT_EQ(GetEpochTimeFromString(dateTime5), 1700069400);
     std::string dateTime6 = "2023-11-15T12:00:00.000+00:00";
     EXPECT_EQ(GetEpochTimeFromString(dateTime6), 1700049600);
-    std::string dateTime7 = "2011-03-10T11:23:56.000+0100";
-    EXPECT_EQ(GetEpochTimeFromString(dateTime7), 1299756236);
+    std::string dateTime7 = "2011-03-10T11:23:56.000+01:00";
+    EXPECT_EQ(GetEpochTimeFromString(dateTime7), 1299752636);
+    EXPECT_EQ(GetEpochTimeFromString("1969-12-31T23:59:59Z"), -1);
+    EXPECT_EQ(GetEpochTimeFromString("invalid"), -1);
 }
 
 TEST(DeltaDirection, DistanceDiffDirection)

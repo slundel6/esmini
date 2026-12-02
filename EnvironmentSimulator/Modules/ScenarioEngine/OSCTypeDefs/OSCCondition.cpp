@@ -20,6 +20,40 @@ using namespace roadmanager;
 
 void (*OSCCondition::conditionCallback)(const char* name, double timestamp) = nullptr;
 
+Rule scenarioengine::ParseRule(std::string rule)
+{
+    if (rule == "greaterThan")
+    {
+        return Rule::GREATER_THAN;
+    }
+    else if (rule == "greaterOrEqual")
+    {
+        return Rule::GREATER_OR_EQUAL;
+    }
+    else if (rule == "lessThan")
+    {
+        return Rule::LESS_THAN;
+    }
+    else if (rule == "lessOrEqual")
+    {
+        return Rule::LESS_OR_EQUAL;
+    }
+    else if (rule == "equalTo")
+    {
+        return Rule::EQUAL_TO;
+    }
+    else if (rule == "notEqualTo")
+    {
+        return Rule::NOT_EQUAL_TO;
+    }
+    else
+    {
+        LOG_ERROR("Invalid or missing rule {}", rule);
+    }
+
+    return Rule::UNDEFINED_RULE;
+}
+
 std::string Rule2Str(Rule rule)
 {
     if (rule == Rule::GREATER_THAN)
@@ -53,7 +87,52 @@ std::string Rule2Str(Rule rule)
     return "unknown";
 }
 
-bool EvaluateRule(double a, double b, Rule rule)
+static std::string DateTimeFraction(const std::string& value)
+{
+    const size_t dot = value.find('.');
+    if (dot == std::string::npos)
+    {
+        return "";
+    }
+    const size_t end      = value.find_first_not_of("0123456789", dot + 1);
+    std::string  fraction = value.substr(dot + 1, end - dot - 1);
+    const size_t last     = fraction.find_last_not_of('0');
+    return last == std::string::npos ? "" : fraction.substr(0, last + 1);
+}
+
+static bool EvaluateDateTimeRule(const std::string& lhs, const std::string& rhs, Rule rule, DateTimePrecision precision)
+{
+    int64_t lhs_seconds = 0;
+    int64_t rhs_seconds = 0;
+    if (!ParseDateTimeToUTC(lhs, lhs_seconds) || !ParseDateTimeToUTC(rhs, rhs_seconds))
+    {
+        return false;
+    }
+    int comparison = lhs_seconds < rhs_seconds ? -1 : lhs_seconds > rhs_seconds ? 1 : 0;
+    if (comparison == 0 && precision == DateTimePrecision::FRACTIONAL)
+    {
+        comparison = DateTimeFraction(lhs).compare(DateTimeFraction(rhs));
+    }
+    switch (rule)
+    {
+        case Rule::GREATER_THAN:
+            return comparison > 0;
+        case Rule::GREATER_OR_EQUAL:
+            return comparison >= 0;
+        case Rule::LESS_THAN:
+            return comparison < 0;
+        case Rule::LESS_OR_EQUAL:
+            return comparison <= 0;
+        case Rule::EQUAL_TO:
+            return comparison == 0;
+        case Rule::NOT_EQUAL_TO:
+            return comparison != 0;
+        default:
+            return false;
+    }
+}
+
+bool scenarioengine::EvaluateRule(double a, double b, Rule rule)
 {
     if (rule == Rule::GREATER_THAN)
     {
@@ -86,7 +165,7 @@ bool EvaluateRule(double a, double b, Rule rule)
     return false;
 }
 
-bool EvaluateRule(int a, int b, Rule rule)
+bool scenarioengine::EvaluateRule(int a, int b, Rule rule)
 {
     if (rule == Rule::GREATER_THAN)
     {
@@ -119,7 +198,7 @@ bool EvaluateRule(int a, int b, Rule rule)
     return false;
 }
 
-bool EvaluateRule(std::string a, std::string b, Rule rule)
+bool scenarioengine::EvaluateRule(std::string a, std::string b, Rule rule)
 {
     if (rule == Rule::GREATER_THAN)
     {
@@ -152,7 +231,7 @@ bool EvaluateRule(std::string a, std::string b, Rule rule)
     return false;
 }
 
-bool EvaluateRule(bool a, bool b, Rule rule)
+bool scenarioengine::EvaluateRule(bool a, bool b, Rule rule)
 {
     if (rule == Rule::GREATER_THAN)
     {
@@ -182,6 +261,44 @@ bool EvaluateRule(bool a, bool b, Rule rule)
     {
         LOG_ERROR("Undefined Rule: {}", rule);
     }
+    return false;
+}
+
+bool scenarioengine::EvaluateParameterRule(const OSCParameterDeclarations::ParameterStruct& parameter,
+                                           const std::string&                               value,
+                                           Rule                                             rule,
+                                           DateTimePrecision                                precision)
+{
+    using Type = OSCParameterDeclarations::ParameterType;
+    if (parameter.type == Type::PARAM_TYPE_INTEGER)
+    {
+        return EvaluateRule(std::get<int>(parameter.value), strtoi(value), rule);
+    }
+    else if (parameter.type == Type::PARAM_TYPE_DOUBLE)
+    {
+        return EvaluateRule(std::get<double>(parameter.value), strtod(value), rule);
+    }
+    else if (parameter.type == Type::PARAM_TYPE_STRING)
+    {
+        return EvaluateRule(std::get<std::string>(parameter.value), value, rule);
+    }
+    else if (parameter.type == Type::PARAM_TYPE_BOOL)
+    {
+        return EvaluateRule(std::get<bool>(parameter.value), value == "true", rule);
+    }
+    else if (parameter.type == Type::PARAM_TYPE_UNSIGNED_INT)
+    {
+        return EvaluateRule(static_cast<double>(std::get<unsigned int>(parameter.value)), strtod(value), rule);
+    }
+    else if (parameter.type == Type::PARAM_TYPE_UNSIGNED_SHORT)
+    {
+        return EvaluateRule(static_cast<double>(std::get<unsigned short>(parameter.value)), strtod(value), rule);
+    }
+    else if (parameter.type == Type::PARAM_TYPE_DATETIME)
+    {
+        return EvaluateDateTimeRule(std::get<std::string>(parameter.value), value, rule, precision);
+    }
+    LOG_ERROR("Unexpected {} type: {}", parameter.variable ? "variable" : "parameter", parameter.type);
     return false;
 }
 
@@ -615,34 +732,13 @@ bool TrigByParameter::CheckCondition(double sim_time)
         return result;
     }
 
-    if (pe->type == OSCParameterDeclarations::ParameterType::PARAM_TYPE_INTEGER)
-    {
-        result = EvaluateRule(pe->value._int, strtoi(value_), rule_);
-    }
-    else if (pe->type == OSCParameterDeclarations::ParameterType::PARAM_TYPE_DOUBLE)
-    {
-        result = EvaluateRule(pe->value._double, strtod(value_), rule_);
-    }
-    else if (pe->type == OSCParameterDeclarations::ParameterType::PARAM_TYPE_STRING)
-    {
-        result = EvaluateRule(pe->value._string, value_, rule_);
-    }
-    else if (pe->type == OSCParameterDeclarations::ParameterType::PARAM_TYPE_BOOL)
-    {
-        result = EvaluateRule(pe->value._bool, value_ == "true" ? true : false, rule_);
-    }
-    else
-    {
-        LOG_ERROR("Unexpected parameter type: {}", pe->type);
-    }
-
-    return result;
+    return EvaluateParameterRule(*pe, value_, rule_);
 }
 
 std::string TrigByParameter::GetAdditionalLogInfo()
 {
     OSCParameterDeclarations::ParameterStruct* pe = parameters_->getParameterEntry(parameterRef_);
-    return fmt::format("{} {} {} {}, edge: {}", parameterRef_, pe ? pe->value._string : "NOT_FOUND", Rule2Str(rule_), value_, Edge2Str());
+    return fmt::format("{} {} {} {}, edge: {}", parameterRef_, pe ? pe->str_value : "NOT_FOUND", Rule2Str(rule_), value_, Edge2Str());
 }
 
 bool TrigByVariable::CheckCondition(double sim_time)
@@ -660,34 +756,13 @@ bool TrigByVariable::CheckCondition(double sim_time)
         return result;
     }
 
-    if (pe->type == OSCParameterDeclarations::ParameterType::PARAM_TYPE_INTEGER)
-    {
-        result = EvaluateRule(pe->value._int, strtoi(value_), rule_);
-    }
-    else if (pe->type == OSCParameterDeclarations::ParameterType::PARAM_TYPE_DOUBLE)
-    {
-        result = EvaluateRule(pe->value._double, strtod(value_), rule_);
-    }
-    else if (pe->type == OSCParameterDeclarations::ParameterType::PARAM_TYPE_STRING)
-    {
-        result = EvaluateRule(pe->value._string, value_, rule_);
-    }
-    else if (pe->type == OSCParameterDeclarations::ParameterType::PARAM_TYPE_BOOL)
-    {
-        result = EvaluateRule(pe->value._bool, value_ == "true" ? true : false, rule_);
-    }
-    else
-    {
-        LOG_ERROR("Unexpected variable type: {}", pe->type);
-    }
-
-    return result;
+    return EvaluateParameterRule(*pe, value_, rule_);
 }
 
 std::string TrigByVariable::GetAdditionalLogInfo()
 {
     OSCParameterDeclarations::ParameterStruct* ve = variables_->getParameterEntry(variableRef_);
-    return fmt::format("variable {} {} {} {}, edge: {}", variableRef_, ve ? ve->value._string : "NOT_FOUND", Rule2Str(rule_), value_, Edge2Str());
+    return fmt::format("variable {} {} {} {}, edge: {}", variableRef_, ve ? ve->str_value : "NOT_FOUND", Rule2Str(rule_), value_, Edge2Str());
 }
 
 void TrigByTrafficSignal::SetSignal()
