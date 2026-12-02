@@ -28,6 +28,7 @@ namespace scenarioengine
         template <typename T>
         static constexpr OSCParameterDeclarations::ParameterType ParameterTypeFor()
         {
+            // is_same_v deduces if two types are same at compile-time
             if constexpr (std::is_same_v<T, int>)
             {
                 return OSCParameterDeclarations::ParameterType::PARAM_TYPE_INTEGER;
@@ -73,6 +74,8 @@ namespace scenarioengine
         const char* GetParameterName(int index, OSCParameterDeclarations::ParameterType* type);
         int         setParameterValueByString(std::string name, std::string value);
 
+        // getParameterValue is generated only if not PARAM_TYPE_NONE or T == char* (which would be risky to pass...).
+        // ...int> is just template mechanism to enforce the rule. ...= 0 means callers doesn't need to supply it.
         template <
             typename T,
             std::enable_if_t<ParameterTypeFor<T>() != OSCParameterDeclarations::ParameterType::PARAM_TYPE_NONE && !std::is_same_v<T, char*>, int> = 0>
@@ -84,15 +87,17 @@ namespace scenarioengine
                 return -1;
             }
 
+            // We request a value as const char*, only allowed it ps->value contains a string
             if constexpr (std::is_same_v<T, const char*>)
             {
+                // holds_alternative checks if a std::variant holds that particular type, if yes returns true, else false
                 if (!std::holds_alternative<std::string>(ps->value))
                 {
                     return -1;
                 }
                 value = ps->str_value.c_str();
             }
-            else
+            else  // Return value as is
             {
                 const T* stored = std::get_if<T>(&ps->value);
                 if (!stored)
@@ -104,6 +109,7 @@ namespace scenarioengine
             return 0;
         }
 
+        // Same template syntax as getParameterValue
         template <typename T, std::enable_if_t<ParameterTypeFor<T>() != OSCParameterDeclarations::ParameterType::PARAM_TYPE_NONE, int> = 0>
         int setParameterValue(std::string name, T value)
         {
@@ -115,6 +121,7 @@ namespace scenarioengine
 
             if constexpr (std::is_same_v<T, const char*> || std::is_same_v<T, char*>)
             {
+                // If value == nullptr we return -1, else we convert value to std::string and calls templated function of std::string
                 return value ? setParameterValue(name, std::string(value)) : -1;
             }
             else
@@ -136,6 +143,8 @@ namespace scenarioengine
                 return 0;
             }
         }
+
+        // What are we supposed to now, thats what im wondering. We forgot to pray for the angels, and the angels forgot to pray for us...
 
         std::string ResolveParametersInString(std::string str);
 
