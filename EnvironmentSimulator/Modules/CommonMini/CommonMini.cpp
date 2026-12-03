@@ -905,82 +905,8 @@ bool IsDoubleEqual(double a, double b)
 
 bool IsValidDateTimeFormat(const std::string& dateTimeString)
 {
-    std::regex datetimePattern(R"(^(\d{4})-(\d{1,2})-(\d{1,2})T(\d{1,2}):(\d{1,2}):(\d{1,2})(?:\.(\d{1,3}))?$)");
-    std::regex timezonePattern(R"(^[+-]\d{4}$)");
-
-    std::string datetimePart = dateTimeString;
-    std::string timezonePart;
-    auto        pos = dateTimeString.find_last_of("+-");
-    if (pos != std::string::npos && pos > dateTimeString.find("T"))
-    {
-        datetimePart = dateTimeString.substr(0, pos);
-        timezonePart = dateTimeString.substr(pos);
-    }
-
-    std::smatch m;
-    if (!std::regex_match(datetimePart, m, datetimePattern))
-    {
-        return false;  // Invalid format
-    }
-
-    /* 2026-02-02: Skipping this check for now, there's no clear pattern of input and timezone offset isn't used
-    if (!timezonePart.empty() && !std::regex_match(timezonePart, timezonePattern))
-    {
-        LOG_WARN("EnvironmentAction: Missing mandatory timezone offset, assuming +0000");
-        return false;
-    }
-    */
-
-    std::tm           timeStruct = {};
-    std::stringstream ss(datetimePart);
-    ss >> std::get_time(&timeStruct, "%Y-%m-%dT%H:%M:%S");
-
-    if (ss.fail())
-    {
-        return false;  // Failed to parse time
-    }
-
-    // Check for valid date/time components
-    if (timeStruct.tm_year < 0 || timeStruct.tm_year > 20000 || timeStruct.tm_mon < 0 || timeStruct.tm_mon > 11 || timeStruct.tm_mday < 1 ||
-        timeStruct.tm_mday > 31 || timeStruct.tm_hour < 0 || timeStruct.tm_hour > 23 || timeStruct.tm_min < 0 || timeStruct.tm_min > 59 ||
-        timeStruct.tm_sec < 0 || timeStruct.tm_sec > 59)
-    {
-        return false;  // Invalid date/time values
-    }
-
-    // Basic month day validation
-    if (timeStruct.tm_mon == 1 && timeStruct.tm_mday > 29)
-        return false;
-    if ((timeStruct.tm_mon == 3 || timeStruct.tm_mon == 5 || timeStruct.tm_mon == 8 || timeStruct.tm_mon == 10) && timeStruct.tm_mday > 30)
-        return false;
-
-    // Check Leap year for february
-    if (timeStruct.tm_mon == 1 && timeStruct.tm_mday == 29)
-    {
-        int year = timeStruct.tm_year + 1900;
-        if (year % 4 != 0)
-            return false;
-        if (year % 100 == 0 && year % 400 != 0)
-            return false;
-    }
-
-    // Check milliseconds
-    std::string millisecondsStr = (m[7].matched) ? std::string(m[7]) : "0";
-    try
-    {
-        int milliseconds = std::stoi(millisecondsStr);
-        if (milliseconds < 0 || milliseconds > 999)
-        {
-            return false;
-        }
-    }
-    catch (const std::invalid_argument& e)
-    {
-        LOG_ERROR("IsValidDateTimeFormat: {}", e.what());
-        return false;  // Invalid milliseconds
-    }
-
-    return true;  // Valid date and time
+    int64_t seconds = 0;
+    return ParseDateTimeToUTC(dateTimeString, seconds);
 }
 
 uint32_t GetSecondsSinceMidnight(const std::string& dateTimeString)
@@ -1013,36 +939,13 @@ uint32_t GetSecondsSinceMidnight(const std::string& dateTimeString)
     }
 
     // Ignore timezone
-    return static_cast<uint32_t>(timeStruct.tm_hour * 3600 + timeStruct.tm_min * 60 + timeStruct.tm_sec);
+    return static_cast<uint32_t>((timeStruct.tm_hour * 3600 + timeStruct.tm_min * 60 + timeStruct.tm_sec) % 86400);
 }
 
 int64_t GetEpochTimeFromString(const std::string& datetime)
 {
-    std::tm tm = {};
-
-    std::istringstream ss(datetime);
-    ss >> std::get_time(&tm, "%Y-%m-%dT%H:%M:%S");
-
-    if (ss.peek() == '.')
-    {
-        int milliseconds = 0;
-        ss.ignore();
-        ss >> milliseconds;
-    }
-    // We're ignoring tz info afterwards, if present
-
-    tm.tm_isdst = -1;  // To be proper, we tell mktime to ignore DST
-
-#if defined(_WIN32)
-    std::time_t epoch = _mkgmtime(&tm);
-#elif defined(__unix__) || defined(__APPLE__)
-    std::time_t epoch = timegm(&tm);
-#else
-    // fallback if not available
-    std::time_t epoch = mktime(&tm);
-#endif
-
-    return epoch;
+    int64_t seconds = 0;
+    return ParseDateTimeToUTC(datetime, seconds) ? seconds : -1;
 }
 
 bool ParseDateTimeToUTC(const std::string& datetime, int64_t& seconds)

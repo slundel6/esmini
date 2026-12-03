@@ -7297,12 +7297,12 @@ TEST(EnvironmentTest, TimeOfDayFormat)
     EXPECT_FALSE(IsValidDateTimeFormat(dateTime5));
     std::string dateTime6 = "2024-01-01T23:59:61.000+00:00";  // invalid second
     EXPECT_FALSE(IsValidDateTimeFormat(dateTime6));
-    std::string dateTime7 = "2024-01-01T23:59:59.1234+00:00";  // invalid milisec
-    EXPECT_FALSE(IsValidDateTimeFormat(dateTime7));
-    std::string dateTime8 = "2024-01-01T23:59:59.123+0:00";  // valid timezone (We dont check timezone at all)
-    EXPECT_TRUE(IsValidDateTimeFormat(dateTime8));
-    std::string dateTime9 = "2011-03-10T11:23:56.000+0100";  // valid timezone (We dont check timezone at all)
-    EXPECT_TRUE(IsValidDateTimeFormat(dateTime9));
+    std::string dateTime7 = "2024-01-01T23:59:59.1234+00:00";
+    EXPECT_TRUE(IsValidDateTimeFormat(dateTime7));
+    std::string dateTime8 = "2024-01-01T23:59:59.123+0:00";
+    EXPECT_FALSE(IsValidDateTimeFormat(dateTime8));
+    std::string dateTime9 = "2011-03-10T11:23:56.000+0100";
+    EXPECT_FALSE(IsValidDateTimeFormat(dateTime9));
     std::string yearMonthSwapped1 = "03-2023-10T12:00:00.000+00:00";  // MM-YYYY-DD
     EXPECT_FALSE(IsValidDateTimeFormat(yearMonthSwapped1));
     std::string yearDaySwapped1 = "10-03-2023T12:00:00.000+00:00";  // DD-MM-YYYY
@@ -7313,12 +7313,15 @@ TEST(EnvironmentTest, TimeOfDayFormat)
     EXPECT_FALSE(IsValidDateTimeFormat(wrongFromat1));
     std::string invalidFormat2 = "2023-11-15 10:30:00.123+05:30";  // Missing T
     EXPECT_FALSE(IsValidDateTimeFormat(invalidFormat2));
-    std::string invalidFormat3 = "2023-11-15T10:30:00.123+05:30Z";  // Valid timezone (We dont check timezone at all)
-    EXPECT_TRUE(IsValidDateTimeFormat(invalidFormat3));
+    std::string invalidFormat3 = "2023-11-15T10:30:00.123+05:30Z";
+    EXPECT_FALSE(IsValidDateTimeFormat(invalidFormat3));
     std::string invalidFormat4 = "2023-11-15T10:30:00.123+0530+05:30";  // Invalid timezone
     EXPECT_FALSE(IsValidDateTimeFormat(invalidFormat4));
     std::string invalidValue2 = "2023-11-31T10:30:00.123+05:30";  // Invalid day (November)
     EXPECT_FALSE(IsValidDateTimeFormat(invalidValue2));
+    EXPECT_TRUE(IsValidDateTimeFormat("2023-11-15T10:30:00Z"));
+    EXPECT_TRUE(IsValidDateTimeFormat("2023-11-15T10:30:00"));
+    EXPECT_FALSE(IsValidDateTimeFormat("2023-11-15T10:30:00+14:01"));
 }
 
 TEST(EnvironmentTest, SecondsSinceMidnight)
@@ -7337,6 +7340,7 @@ TEST(EnvironmentTest, SecondsSinceMidnight)
     EXPECT_EQ(GetSecondsSinceMidnight(dateTime6), 43200);
     std::string dateTime7 = "2023-11-15T00:00:00.000+00:00";
     EXPECT_EQ(GetSecondsSinceMidnight(dateTime7), 0);
+    EXPECT_EQ(GetSecondsSinceMidnight("2023-11-15T24:00:00Z"), 0);
 }
 
 TEST(EnvironmentTest, SecondsToFactor)
@@ -7355,21 +7359,22 @@ TEST(EnvironmentTest, SecondsToFactor)
 
 TEST(EnvironmentTest, EpochTime)
 {
-    // On these, we expect the same epoch time regardless of timezone, as we assume the input is local time
     std::string dateTime1 = "2023-11-15T10:30:00.123+05:30";
-    EXPECT_EQ(GetEpochTimeFromString(dateTime1), 1700044200);
+    EXPECT_EQ(GetEpochTimeFromString(dateTime1), 1700024400);
     std::string dateTime2 = "2023-11-15T00:00:00.123+05:30";
-    EXPECT_EQ(GetEpochTimeFromString(dateTime2), 1700006400);
+    EXPECT_EQ(GetEpochTimeFromString(dateTime2), 1699986600);
     std::string dateTime3 = "2023-11-15T23:59:59.123+05:30";
-    EXPECT_EQ(GetEpochTimeFromString(dateTime3), 1700092799);
+    EXPECT_EQ(GetEpochTimeFromString(dateTime3), 1700072999);
     std::string dateTime4 = "2023-11-15T12:00:00.000+05:30";
-    EXPECT_EQ(GetEpochTimeFromString(dateTime4), 1700049600);
+    EXPECT_EQ(GetEpochTimeFromString(dateTime4), 1700029800);
     std::string dateTime5 = "2023-11-15T12:00:00.000-05:30";
-    EXPECT_EQ(GetEpochTimeFromString(dateTime5), 1700049600);
+    EXPECT_EQ(GetEpochTimeFromString(dateTime5), 1700069400);
     std::string dateTime6 = "2023-11-15T12:00:00.000+00:00";
     EXPECT_EQ(GetEpochTimeFromString(dateTime6), 1700049600);
-    std::string dateTime7 = "2011-03-10T11:23:56.000+0100";
-    EXPECT_EQ(GetEpochTimeFromString(dateTime7), 1299756236);
+    std::string dateTime7 = "2011-03-10T11:23:56.000+01:00";
+    EXPECT_EQ(GetEpochTimeFromString(dateTime7), 1299752636);
+    EXPECT_EQ(GetEpochTimeFromString("1969-12-31T23:59:59Z"), -1);
+    EXPECT_EQ(GetEpochTimeFromString("invalid"), -1);
 }
 
 TEST(DeltaDirection, DistanceDiffDirection)

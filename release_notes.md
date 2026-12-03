@@ -5,6 +5,9 @@
 New features:
 - Support dateTime, unsignedInt and unsignedShort parameters and variables.
 
+Improvements and fixes:
+- Validate TimeOfDay dateTimes consistently and account for timezone offsets in OSI Unix timestamps.
+
 ### 2026-11-25 Version 3.12.1
 
 Improvements and fixes:

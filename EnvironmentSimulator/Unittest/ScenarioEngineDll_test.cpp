@@ -4245,13 +4245,13 @@ TEST(EnvironmentTest, OSIForEnvironment)
     EXPECT_EQ(osi_gt->environmental_conditions().wind().origin_direction(), 3.1415);
     EXPECT_EQ(osi_gt->environmental_conditions().wind().speed(), 10);
     EXPECT_EQ(osi_gt->environmental_conditions().time_of_day().seconds_since_midnight(), 37800);
-    EXPECT_EQ(osi_gt->environmental_conditions().unix_timestamp(), 1700044200);
+    EXPECT_EQ(osi_gt->environmental_conditions().unix_timestamp(), 1700024400);
 
     SE_StepDT(1.0);
 
     EXPECT_EQ(osi_gt->environmental_conditions().time_of_day().seconds_since_midnight(), 37801);
     EXPECT_EQ(osi_gt->environmental_conditions().unix_timestamp(),
-              1700044201);  // TimeOfDay animation is true, simulation time is 1.0s which is added to epoch time
+              1700024401);  // TimeOfDay animation is true, simulation time is 1.0s which is added to epoch time
     EXPECT_EQ(osi_gt->environmental_conditions().clouds().fractional_cloud_cover(),
               osi3::EnvironmentalConditions_CloudLayer_FractionalCloudCover_FRACTIONAL_CLOUD_COVER_ONE_OKTAS);
 
@@ -4259,7 +4259,7 @@ TEST(EnvironmentTest, OSIForEnvironment)
 
     EXPECT_EQ(osi_gt->environmental_conditions().time_of_day().seconds_since_midnight(), 37802);
     EXPECT_EQ(osi_gt->environmental_conditions().unix_timestamp(),
-              1700044202);  // TimeOfDay animation is true, simulation time is 1.0s which is added to epoch time
+              1700024402);  // TimeOfDay animation is true, simulation time is 1.0s which is added to epoch time
 
     SE_Close();
 }
