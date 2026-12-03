@@ -14,6 +14,7 @@
 #include "ScenarioReader.hpp"
 #include "simple_expr.h"
 #include "logger.hpp"
+#include <cstdint>
 
 using namespace scenarioengine;
 
@@ -32,6 +33,23 @@ static int SetParameterFromString(OSCParameterDeclarations::ParameterStruct& par
             break;
         case OSCParameterDeclarations::ParameterType::PARAM_TYPE_BOOL:
             param.value = value == "true";
+            break;
+        case OSCParameterDeclarations::ParameterType::PARAM_TYPE_DATETIME:
+        {
+            int64_t seconds = 0;
+            if (!ParseDateTimeToUTC(value, seconds))
+            {
+                LOG_ERROR("Invalid dateTime value: {}", value);
+                return -1;
+            }
+            param.value = value;
+            break;
+        }
+        case OSCParameterDeclarations::ParameterType::PARAM_TYPE_UNSIGNED_INT:
+            param.value = strtoui(value);
+            break;
+        case OSCParameterDeclarations::ParameterType::PARAM_TYPE_UNSIGNED_SHORT:
+            param.value = strtous(value);
             break;
         default:
             LOG_ERROR("Unexpected type: {}", param.type);
@@ -350,16 +368,27 @@ void Parameters::parseParameterDeclarations(pugi::xml_node declarationsNode, OSC
         {
             param.type = OSCParameterDeclarations::ParameterType::PARAM_TYPE_STRING;
         }
-        else if (type_str == "unsignedInt" || type_str == "unsignedShort" || type_str == "dateTime")
+        else if (type_str == "unsignedInt")
         {
-            LOG_ERROR("Type {} is not supported yet", type_str);
+            param.type = OSCParameterDeclarations::ParameterType::PARAM_TYPE_UNSIGNED_INT;
+        }
+        else if (type_str == "unsignedShort")
+        {
+            param.type = OSCParameterDeclarations::ParameterType::PARAM_TYPE_UNSIGNED_SHORT;
+        }
+        else if (type_str == "dateTime")
+        {
+            param.type = OSCParameterDeclarations::ParameterType::PARAM_TYPE_DATETIME;
         }
         else
         {
             LOG_ERROR_AND_QUIT("Unexpected Type: {}", type_str);
         }
 
-        SetParameterFromString(param, param.str_value);
+        if (SetParameterFromString(param, param.str_value) != 0)
+        {
+            LOG_ERROR_AND_QUIT("Invalid value for parameter {}: {}", param.name, param.str_value);
+        }
 
         auto pos = std::find_if(pd->Parameter.begin(), pd->Parameter.end(), [&param](const auto& p) { return p.name == param.name; });
         if (pos != pd->Parameter.end())

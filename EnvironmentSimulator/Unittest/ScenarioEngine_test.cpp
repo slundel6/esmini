@@ -15,6 +15,8 @@
 #include "ControllerALKS_R157SM.hpp"
 #include "ControllerInteractive.hpp"
 #include "OSCParameterDistribution.hpp"
+#include "OSCCondition.hpp"
+#include "OSCGlobalAction.hpp"
 #include "pugixml.hpp"
 #include "simple_expr.h"
 
@@ -1903,8 +1905,12 @@ TEST(ParameterTest, VariantValuesStayConsistent)
     ASSERT_EQ(params.getParameterValue("number", number), 0);
     EXPECT_DOUBLE_EQ(number, 1.25);
     EXPECT_EQ(params.setParameterValue("number", true), -1);
+    EXPECT_FALSE(params.getParameterEntry("number")->dirty);
     EXPECT_EQ(params.getParameterValue("number", number), 0);
     EXPECT_DOUBLE_EQ(number, 1.25);
+    const char* wrong_type = "unchanged";
+    EXPECT_EQ(params.getParameterValue("number", wrong_type), -1);
+    EXPECT_STREQ(wrong_type, "unchanged");
 
     ASSERT_EQ(params.setParameter("number", "3.5"), 0);
     EXPECT_EQ(params.getParameterValue("number", number), 0);
@@ -1930,6 +1936,78 @@ TEST(ParameterTest, VariantValuesStayConsistent)
     EXPECT_STREQ(borrowed, "typed");
     EXPECT_EQ(params.setParameterValue("text", static_cast<const char*>(nullptr)), -1);
     EXPECT_EQ(params.getParameterEntry("text")->str_value, "typed");
+}
+
+TEST(ParameterTest, DateTimeAndUnsignedValues)
+{
+    pugi::xml_document xml_doc;
+    pugi::xml_node     declarations = xml_doc.append_child("ParameterDeclarations");
+    for (const auto& entry : {std::array<const char*, 3>{"count", "unsignedInt", "4294967295"},
+                              std::array<const char*, 3>{"small", "unsignedShort", "65535"},
+                              std::array<const char*, 3>{"time", "dateTime", "2025-01-01T10:00:00Z"}})
+    {
+        pugi::xml_node declaration                    = declarations.append_child("ParameterDeclaration");
+        declaration.append_attribute("name")          = entry[0];
+        declaration.append_attribute("parameterType") = entry[1];
+        declaration.append_attribute("value")         = entry[2];
+    }
+    Parameters params;
+    params.parseGlobalParameterDeclarations(declarations);
+
+    unsigned int   count = 0;
+    unsigned short small = 0;
+    std::string    time;
+    ASSERT_EQ(params.getParameterValue("count", count), 0);
+    EXPECT_EQ(count, 4294967295u);
+    ASSERT_EQ(params.getParameterValue("small", small), 0);
+    EXPECT_EQ(small, 65535u);
+    ASSERT_EQ(params.getParameterValue("time", time), 0);
+    EXPECT_EQ(time, "2025-01-01T10:00:00Z");
+    EXPECT_EQ(params.setParameterValueByString("count", "4294967296"), 0);
+    EXPECT_EQ(params.setParameterValueByString("small", "-1"), 0);
+    EXPECT_EQ(params.setParameterValue("time", "2025-02-29T10:00:00Z"), -1);
+    EXPECT_EQ(params.getParameterValue("count", count), 0);
+    EXPECT_EQ(count, 0u);
+    ASSERT_EQ(params.getParameterValue("small", small), 0);
+    EXPECT_EQ(small, 65535u);
+    EXPECT_EQ(params.getParameterValue("time", time), 0);
+    EXPECT_EQ(time, "2025-01-01T10:00:00Z");
+
+    ASSERT_EQ(params.setParameterValue("count", 42u), 0);
+    ASSERT_EQ(params.setParameterValue("small", static_cast<unsigned short>(10)), 0);
+    ASSERT_EQ(params.setParameterValue("time", "2025-01-01T11:00:00+01:00"), 0);
+    EXPECT_EQ(params.getParameterEntry("time")->str_value, "2025-01-01T11:00:00+01:00");
+    const char* borrowed_time = nullptr;
+    ASSERT_EQ(params.getParameterValue("time", borrowed_time), 0);
+    EXPECT_STREQ(borrowed_time, "2025-01-01T11:00:00+01:00");
+
+    TrigByParameter condition;
+    condition.parameters_   = &params;
+    condition.parameterRef_ = "time";
+    condition.value_        = "2025-01-01T10:00:00";
+    condition.rule_         = Rule::EQUAL_TO;
+    EXPECT_TRUE(condition.CheckCondition(0));
+    condition.value_ = "2025-01-01T10:00:00.001Z";
+    EXPECT_TRUE(condition.CheckCondition(0));
+    condition.value_ = "2025-01-01T10:00:01Z";
+    condition.rule_  = Rule::LESS_THAN;
+    EXPECT_TRUE(condition.CheckCondition(0));
+    condition.parameterRef_ = "count";
+    condition.value_        = "41";
+    condition.rule_         = Rule::GREATER_THAN;
+    EXPECT_TRUE(condition.CheckCondition(0));
+
+    VariableAddAction add(nullptr);
+    add.variables_ = &params;
+    add.name_      = "small";
+    add.value_     = 3;
+    add.Start(0);
+    ASSERT_EQ(params.getParameterValue("small", small), 0);
+    EXPECT_EQ(small, 13u);
+    add.value_ = -14;
+    add.Start(0);
+    ASSERT_EQ(params.getParameterValue("small", small), 0);
+    EXPECT_EQ(small, 13u);
 }
 
 // Verify additional declarations of the same parameter will overwrite the previous one

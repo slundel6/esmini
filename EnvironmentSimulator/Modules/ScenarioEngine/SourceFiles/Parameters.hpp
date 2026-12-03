@@ -25,29 +25,40 @@ namespace scenarioengine
 
     class Parameters
     {
+        using ParameterType   = OSCParameterDeclarations::ParameterType;
+        using ParameterStruct = OSCParameterDeclarations::ParameterStruct;
+
         template <typename T>
-        static constexpr OSCParameterDeclarations::ParameterType ParameterTypeFor()
+        static constexpr ParameterType ParameterTypeFor()
         {
             // is_same_v deduces if two types are same at compile-time
             if constexpr (std::is_same_v<T, int>)
             {
-                return OSCParameterDeclarations::ParameterType::PARAM_TYPE_INTEGER;
+                return ParameterType::PARAM_TYPE_INTEGER;
             }
             else if constexpr (std::is_same_v<T, double>)
             {
-                return OSCParameterDeclarations::ParameterType::PARAM_TYPE_DOUBLE;
+                return ParameterType::PARAM_TYPE_DOUBLE;
             }
             else if constexpr (std::is_same_v<T, std::string> || std::is_same_v<T, const char*> || std::is_same_v<T, char*>)
             {
-                return OSCParameterDeclarations::ParameterType::PARAM_TYPE_STRING;
+                return ParameterType::PARAM_TYPE_STRING;
             }
             else if constexpr (std::is_same_v<T, bool>)
             {
-                return OSCParameterDeclarations::ParameterType::PARAM_TYPE_BOOL;
+                return ParameterType::PARAM_TYPE_BOOL;
+            }
+            else if constexpr (std::is_same_v<T, unsigned int>)
+            {
+                return ParameterType::PARAM_TYPE_UNSIGNED_INT;
+            }
+            else if constexpr (std::is_same_v<T, unsigned short>)
+            {
+                return ParameterType::PARAM_TYPE_UNSIGNED_SHORT;
             }
             else
             {
-                return OSCParameterDeclarations::ParameterType::PARAM_TYPE_NONE;
+                return ParameterType::PARAM_TYPE_NONE;
             }
         }
 
@@ -55,38 +66,48 @@ namespace scenarioengine
         Parameters()
         {
         }
-        std::stack<int> paramDeclarationsSize_;  // original size first, then additional layered parameter declarations
-        std::vector<OSCParameterDeclarations::ParameterStruct> catalog_param_assignments;
-        OSCParameterDeclarations                               parameterDeclarations_;
+        std::stack<int>              paramDeclarationsSize_;  // original size first, then additional layered parameter declarations
+        std::vector<ParameterStruct> catalog_param_assignments;
+        OSCParameterDeclarations     parameterDeclarations_;
 
         // ParameterDeclarations
         void        parseGlobalParameterDeclarations(pugi::xml_node osc_root);
         void        parseParameterDeclarations(pugi::xml_node declarationsNode, OSCParameterDeclarations* pd);
         std::string getParameter(std::string name);
 
-        OSCParameterDeclarations::ParameterStruct* getParameterEntry(std::string name);
-        int                                        setParameter(std::string name, std::string value);
-        void                                       addParameterDeclarations(pugi::xml_node xml_node);
-        void                                       CreateRestorePoint();
-        void                                       RestoreParameterDeclarations();  // To what it was before addParameterDeclarations
+        ParameterStruct* getParameterEntry(std::string name);
+        int              setParameter(std::string name, std::string value);
+        void             addParameterDeclarations(pugi::xml_node xml_node);
+        void             CreateRestorePoint();
+        void             RestoreParameterDeclarations();  // To what it was before addParameterDeclarations
 
         int         GetNumberOfParameters();
-        const char* GetParameterName(int index, OSCParameterDeclarations::ParameterType* type);
+        const char* GetParameterName(int index, ParameterType* type);
         int         setParameterValueByString(std::string name, std::string value);
+        std::string ResolveParametersInString(std::string str);
+
+        // Use always this method when reading attributes, it will resolve any variables
+        std::string ReadAttribute(pugi::xml_node, std::string attribute_name, bool required = false);
+
+        // bool CheckAttribute(pugi::xml_node, std::string attribute);
+
+        // Will clear all parameter declarations and assignements
+        void Clear();
+
+        // Log current set of parameter names and values
+        void Print(std::string typestr);
 
         // getParameterValue is generated only if not PARAM_TYPE_NONE or T == char* (which would be risky to pass...).
         // ...int> is just template mechanism to enforce the rule. ...= 0 means callers doesn't need to supply it.
-        template <
-            typename T,
-            std::enable_if_t<ParameterTypeFor<T>() != OSCParameterDeclarations::ParameterType::PARAM_TYPE_NONE && !std::is_same_v<T, char*>, int> = 0>
+        template <typename T, std::enable_if_t<ParameterTypeFor<T>() != ParameterType::PARAM_TYPE_NONE && !std::is_same_v<T, char*>, int> = 0>
         int getParameterValue(const std::string& name, T& value)
         {
-            OSCParameterDeclarations::ParameterStruct* ps = getParameterEntry(name);
-            if (!ps || ps->type != ParameterTypeFor<T>())
+            const ParameterStruct* ps = getParameterEntry(name);
+            if (!ps || (ps->type != ParameterTypeFor<T>() &&
+                        !(ParameterTypeFor<T>() == ParameterType::PARAM_TYPE_STRING && ps->type == ParameterType::PARAM_TYPE_DATETIME)))
             {
                 return -1;
             }
-
             // We request a value as const char*, only allowed it ps->value contains a string
             if constexpr (std::is_same_v<T, const char*>)
             {
@@ -97,7 +118,7 @@ namespace scenarioengine
                 }
                 value = ps->str_value.c_str();
             }
-            else  // Return value as is
+            else
             {
                 const T* stored = std::get_if<T>(&ps->value);
                 if (!stored)
@@ -110,11 +131,12 @@ namespace scenarioengine
         }
 
         // Same template syntax as getParameterValue
-        template <typename T, std::enable_if_t<ParameterTypeFor<T>() != OSCParameterDeclarations::ParameterType::PARAM_TYPE_NONE, int> = 0>
+        template <typename T, std::enable_if_t<ParameterTypeFor<T>() != ParameterType::PARAM_TYPE_NONE, int> = 0>
         int setParameterValue(std::string name, T value)
         {
-            OSCParameterDeclarations::ParameterStruct* ps = getParameterEntry(name);
-            if (!ps || ps->type != ParameterTypeFor<T>())
+            ParameterStruct* ps = getParameterEntry(name);
+            if (!ps || (ps->type != ParameterTypeFor<T>() &&
+                        !(ParameterTypeFor<T>() == ParameterType::PARAM_TYPE_STRING && ps->type == ParameterType::PARAM_TYPE_DATETIME)))
             {
                 return -1;
             }
@@ -126,6 +148,13 @@ namespace scenarioengine
             }
             else
             {
+                if constexpr (std::is_same_v<T, std::string>)
+                {
+                    if (ps->type == ParameterType::PARAM_TYPE_DATETIME)
+                    {
+                        return setParameterValueByString(name, value);
+                    }
+                }
                 ps->value = value;
                 if constexpr (std::is_same_v<T, std::string>)
                 {
@@ -143,20 +172,5 @@ namespace scenarioengine
                 return 0;
             }
         }
-
-        // What are we supposed to now, thats what im wondering. We forgot to pray for the angels, and the angels forgot to pray for us...
-
-        std::string ResolveParametersInString(std::string str);
-
-        // Use always this method when reading attributes, it will resolve any variables
-        std::string ReadAttribute(pugi::xml_node, std::string attribute_name, bool required = false);
-
-        // bool CheckAttribute(pugi::xml_node, std::string attribute);
-
-        // Will clear all parameter declarations and assignements
-        void Clear();
-
-        // Log current set of parameter names and values
-        void Print(std::string typestr);
     };
 }  // namespace scenarioengine

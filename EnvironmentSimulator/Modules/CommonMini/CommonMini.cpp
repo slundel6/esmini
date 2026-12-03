@@ -18,6 +18,7 @@
 #include <stdarg.h>
 #include <stdio.h>
 #include <cmath>
+#include <cstdlib>
 #include <iostream>
 #include <algorithm>
 #include <vector>
@@ -26,6 +27,7 @@
 #include <array>
 #include <regex>
 #include <chrono>
+#include <charconv>
 #include <iomanip>
 #include <string>
 
@@ -1043,6 +1045,75 @@ int64_t GetEpochTimeFromString(const std::string& datetime)
     return epoch;
 }
 
+bool ParseDateTimeToUTC(const std::string& datetime, int64_t& seconds)
+{
+    static const std::regex pattern(
+        R"(^(-?)([0-9]{4,})-([0-9]{2})-([0-9]{2})T([0-9]{2}):([0-9]{2}):([0-9]{2})(?:\.([0-9]+))?(Z|([+-])([0-9]{2}):([0-9]{2}))?$)");
+    const auto first = datetime.find_first_not_of(" \t\r\n");
+    if (first == std::string::npos)
+    {
+        return false;
+    }
+    const std::string value = datetime.substr(first, datetime.find_last_not_of(" \t\r\n") - first + 1);
+    std::smatch       match;
+    if (!std::regex_match(value, match, pattern))
+    {
+        return false;
+    }
+
+    const std::string year_text   = match[2].str();
+    uint64_t          year_number = 0;
+    const auto        year_result = std::from_chars(year_text.data(), year_text.data() + year_text.size(), year_number);
+    if ((year_text.size() > 4 && year_text[0] == '0') || year_result.ec != std::errc() || year_result.ptr != year_text.data() + year_text.size() ||
+        year_number == 0 || year_number > 999999999)
+    {
+        return false;
+    }
+    int64_t year = static_cast<int64_t>(year_number);
+    if (!match[1].str().empty())
+    {
+        year = 1 - year;
+    }
+    const int  month            = std::stoi(match[3].str());
+    const int  day              = std::stoi(match[4].str());
+    const int  hour             = std::stoi(match[5].str());
+    const int  minute           = std::stoi(match[6].str());
+    const int  second           = std::stoi(match[7].str());
+    const bool leap             = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
+    const int  days_in_month[]  = {31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+    const bool nonzero_fraction = match[8].str().find_first_not_of('0') != std::string::npos;
+    if (month < 1 || month > 12 || day < 1 || day > days_in_month[month - 1] || hour > 24 || minute > 59 || second > 59 ||
+        (hour == 24 && (minute != 0 || second != 0 || nonzero_fraction)))
+    {
+        return false;
+    }
+
+    int timezone_seconds = 0;
+    if (match[10].matched)
+    {
+        const int timezone_hours   = std::stoi(match[11].str());
+        const int timezone_minutes = std::stoi(match[12].str());
+        if (timezone_hours > 14 || timezone_minutes > 59 || (timezone_hours == 14 && timezone_minutes != 0))
+        {
+            return false;
+        }
+        timezone_seconds = (timezone_hours * 60 + timezone_minutes) * 60;
+        if (match[10].str() == "-")
+        {
+            timezone_seconds = -timezone_seconds;
+        }
+    }
+
+    const int64_t adjusted_year  = year - (month <= 2 ? 1 : 0);
+    const int64_t era            = (adjusted_year >= 0 ? adjusted_year : adjusted_year - 399) / 400;
+    const int64_t year_of_era    = adjusted_year - era * 400;
+    const int     adjusted_month = month + (month > 2 ? -3 : 9);
+    const int64_t day_of_year    = (153 * adjusted_month + 2) / 5 + day - 1;
+    const int64_t day_of_era     = year_of_era * 365 + year_of_era / 4 - year_of_era / 100 + day_of_year;
+    seconds                      = (era * 146097 + day_of_era - 719468) * 86400 + hour * 3600 + minute * 60 + second - timezone_seconds;
+    return true;
+}
+
 double GetSecondsToFactor(int seconds)
 {
     // There are 24 * 60 * 60 seconds in a day
@@ -1068,6 +1139,16 @@ double GetSecondsToFactor(int seconds)
 int strtoi(std::string s)
 {
     return atoi(s.c_str());
+}
+
+unsigned int strtoui(std::string s)
+{
+    return static_cast<unsigned int>(std::strtoull(s.c_str(), nullptr, 10));
+}
+
+unsigned short strtous(std::string s)
+{
+    return static_cast<unsigned short>(std::strtoull(s.c_str(), nullptr, 10));
 }
 
 double strtod(std::string s)

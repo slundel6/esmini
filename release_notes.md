@@ -1,5 +1,10 @@
 ## esmini release notes
 
+### Upcoming
+
+New features:
+- Support dateTime, unsignedInt and unsignedShort parameters and variables.
+
 ### 2026-11-25 Version 3.12.1
 
 Improvements and fixes:

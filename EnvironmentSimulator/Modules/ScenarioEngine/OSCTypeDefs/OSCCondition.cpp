@@ -53,6 +53,33 @@ std::string Rule2Str(Rule rule)
     return "unknown";
 }
 
+static bool EvaluateDateTimeRule(const std::string& lhs, const std::string& rhs, Rule rule)
+{
+    int64_t lhs_seconds = 0;
+    int64_t rhs_seconds = 0;
+    if (!ParseDateTimeToUTC(lhs, lhs_seconds) || !ParseDateTimeToUTC(rhs, rhs_seconds))
+    {
+        return false;
+    }
+    switch (rule)
+    {
+        case Rule::GREATER_THAN:
+            return lhs_seconds > rhs_seconds;
+        case Rule::GREATER_OR_EQUAL:
+            return lhs_seconds >= rhs_seconds;
+        case Rule::LESS_THAN:
+            return lhs_seconds < rhs_seconds;
+        case Rule::LESS_OR_EQUAL:
+            return lhs_seconds <= rhs_seconds;
+        case Rule::EQUAL_TO:
+            return lhs_seconds == rhs_seconds;
+        case Rule::NOT_EQUAL_TO:
+            return lhs_seconds != rhs_seconds;
+        default:
+            return false;
+    }
+}
+
 bool EvaluateRule(double a, double b, Rule rule)
 {
     if (rule == Rule::GREATER_THAN)
@@ -631,6 +658,18 @@ bool TrigByParameter::CheckCondition(double sim_time)
     {
         result = EvaluateRule(std::get<bool>(pe->value), value_ == "true" ? true : false, rule_);
     }
+    else if (pe->type == OSCParameterDeclarations::ParameterType::PARAM_TYPE_UNSIGNED_INT)
+    {
+        result = EvaluateRule(static_cast<double>(std::get<unsigned int>(pe->value)), strtod(value_), rule_);
+    }
+    else if (pe->type == OSCParameterDeclarations::ParameterType::PARAM_TYPE_UNSIGNED_SHORT)
+    {
+        result = EvaluateRule(static_cast<double>(std::get<unsigned short>(pe->value)), strtod(value_), rule_);
+    }
+    else if (pe->type == OSCParameterDeclarations::ParameterType::PARAM_TYPE_DATETIME)
+    {
+        result = EvaluateDateTimeRule(std::get<std::string>(pe->value), value_, rule_);
+    }
     else
     {
         LOG_ERROR("Unexpected parameter type: {}", pe->type);
@@ -675,6 +714,18 @@ bool TrigByVariable::CheckCondition(double sim_time)
     else if (pe->type == OSCParameterDeclarations::ParameterType::PARAM_TYPE_BOOL)
     {
         result = EvaluateRule(std::get<bool>(pe->value), value_ == "true" ? true : false, rule_);
+    }
+    else if (pe->type == OSCParameterDeclarations::ParameterType::PARAM_TYPE_UNSIGNED_INT)
+    {
+        result = EvaluateRule(static_cast<double>(std::get<unsigned int>(pe->value)), strtod(value_), rule_);
+    }
+    else if (pe->type == OSCParameterDeclarations::ParameterType::PARAM_TYPE_UNSIGNED_SHORT)
+    {
+        result = EvaluateRule(static_cast<double>(std::get<unsigned short>(pe->value)), strtod(value_), rule_);
+    }
+    else if (pe->type == OSCParameterDeclarations::ParameterType::PARAM_TYPE_DATETIME)
+    {
+        result = EvaluateDateTimeRule(std::get<std::string>(pe->value), value_, rule_);
     }
     else
     {

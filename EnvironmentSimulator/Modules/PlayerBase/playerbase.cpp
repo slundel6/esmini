@@ -2383,9 +2383,14 @@ int ScenarioPlayer::SetParameterValueFromPointer(Parameters& parameters, const c
         case OSCParameterDeclarations::ParameterType::PARAM_TYPE_DOUBLE:
             return parameters.setParameterValue(name, *static_cast<const double*>(value));
         case OSCParameterDeclarations::ParameterType::PARAM_TYPE_STRING:
+        case OSCParameterDeclarations::ParameterType::PARAM_TYPE_DATETIME:
             return parameters.setParameterValue(name, *static_cast<const std::string*>(value));
         case OSCParameterDeclarations::ParameterType::PARAM_TYPE_BOOL:
             return parameters.setParameterValue(name, *static_cast<const bool*>(value));
+        case OSCParameterDeclarations::ParameterType::PARAM_TYPE_UNSIGNED_INT:
+            return parameters.setParameterValue(name, *static_cast<const unsigned int*>(value));
+        case OSCParameterDeclarations::ParameterType::PARAM_TYPE_UNSIGNED_SHORT:
+            return parameters.setParameterValue(name, *static_cast<const unsigned short*>(value));
         default:
             LOG_ERROR("Unexpected type: {}", ps->type);
             return -1;
@@ -2412,9 +2417,14 @@ int ScenarioPlayer::GetParameterValueToPointer(Parameters& parameters, const cha
         case OSCParameterDeclarations::ParameterType::PARAM_TYPE_DOUBLE:
             return parameters.getParameterValue(name, *static_cast<double*>(value));
         case OSCParameterDeclarations::ParameterType::PARAM_TYPE_STRING:
+        case OSCParameterDeclarations::ParameterType::PARAM_TYPE_DATETIME:
             return parameters.getParameterValue(name, *static_cast<std::string*>(value));
         case OSCParameterDeclarations::ParameterType::PARAM_TYPE_BOOL:
             return parameters.getParameterValue(name, *static_cast<bool*>(value));
+        case OSCParameterDeclarations::ParameterType::PARAM_TYPE_UNSIGNED_INT:
+            return parameters.getParameterValue(name, *static_cast<unsigned int*>(value));
+        case OSCParameterDeclarations::ParameterType::PARAM_TYPE_UNSIGNED_SHORT:
+            return parameters.getParameterValue(name, *static_cast<unsigned short*>(value));
         default:
             LOG_ERROR("Unexpected type: {}", ps->type);
             return -1;

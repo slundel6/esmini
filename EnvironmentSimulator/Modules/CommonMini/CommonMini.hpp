@@ -848,6 +848,12 @@ uint32_t GetSecondsSinceMidnight(const std::string& dateTimeString);
 int64_t GetEpochTimeFromString(const std::string& datetime);
 
 /**
+ * Parse an XML dateTime into whole UTC Unix seconds, ignoring fractional seconds.
+ * A missing timezone is treated as UTC. Returns false for invalid values.
+ */
+bool ParseDateTimeToUTC(const std::string& datetime, int64_t& seconds);
+
+/**
  * Converts a time in seconds to a sun intensity factor.
  * The sun intensity factor is calculated based on the time of day, where 0 seconds corresponds to midnight (00:00:00)
  * and 86400 seconds corresponds to the end of the day (23:59:59).
@@ -986,8 +992,10 @@ std::string ToLower(const std::string in_str);
 std::string ToLower(const char* in_str);
 FILE*       FileOpen(const char* filename, const char* mode);
 
-int    strtoi(std::string s);
-double strtod(std::string s);
+int            strtoi(std::string s);
+unsigned int   strtoui(std::string s);
+unsigned short strtous(std::string s);
+double         strtod(std::string s);
 
 /**
         Copy string

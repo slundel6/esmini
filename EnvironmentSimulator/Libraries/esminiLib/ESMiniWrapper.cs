@@ -948,7 +948,7 @@ namespace ESMini
         /// Get the name of a named parameter
         /// </summary>
         /// <param name="index">The index of the parameter, range [0:numberOfParameters-1]</param>
-        /// <param name="Output">parameter type 1=int, 2=double, 3=string (const char*), 4=bool, see OSCParameterDeclarations/ParameterType</param>
+        /// <param name="Output">parameter type 1=int, 2=double, 3=string, 4=bool, 5=dateTime, 6=unsignedInt, 7=unsignedShort</param>
         /// <returns>name if found, else 0</returns>
         [DllImport(NativeLibrary, CallingConvention = CallingConvention.Cdecl, CharSet = CharSet.Ansi)]
         public static extern IntPtr SE_GetParameterName(int index, out int type);
@@ -964,7 +964,7 @@ namespace ESMini
         /// Get the name of a named variable
         /// </summary>
         /// <param name="index">The index of the variable, range [0:numberOfVariables-1]</param>
-        /// <param name="Output">variable type 1=int, 2=double, 3=string (const char*), 4=bool, see OSCParameterDeclarations/ParameterType</param>
+        /// <param name="Output">variable type 1=int, 2=double, 3=string, 4=bool, 5=dateTime, 6=unsignedInt, 7=unsignedShort</param>
         /// <returns>name if found, else 0</returns>
         [DllImport(NativeLibrary, CallingConvention = CallingConvention.Cdecl, CharSet = CharSet.Ansi)]
         public static extern IntPtr SE_GetVariableName(int index, out int type);
