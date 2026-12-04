@@ -998,13 +998,13 @@ namespace ESMini
         /// <summary>
         /// Set value of named parameter
         /// </summary>
-        /// <param name="parameter">Struct object including name of parameter and pointer to value, see SE_Parameter declaration</param>
+        /// <param name="parameter">Name and pointer to value; for strings and dateTimes, value points to a C string pointer.</param>
         /// <returns>0 if successful, -1 if not</returns>
         [DllImport(NativeLibrary, CallingConvention = CallingConvention.Cdecl, CharSet = CharSet.Ansi)]
         public static extern int SE_SetParameter(SE_Parameter parameter);
 
         /// <summary>
-        /// Get value of parameter. name field is already filled in by caller, value will be filled in.
+        /// Get value of parameter. The caller supplies storage in value; strings and dateTimes return a borrowed C string pointer.
         /// </summary>
         /// <param name="parameter">Pointer to parameter struct object, see SE_Parameter declaration.</param>
         /// <returns>0 if successful, -1 if not</returns>

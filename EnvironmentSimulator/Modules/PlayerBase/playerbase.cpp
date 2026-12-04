@@ -2384,7 +2384,7 @@ int ScenarioPlayer::SetParameterValueFromPointer(Parameters& parameters, const c
             return parameters.setParameterValue(name, *static_cast<const double*>(value));
         case OSCParameterDeclarations::ParameterType::PARAM_TYPE_STRING:
         case OSCParameterDeclarations::ParameterType::PARAM_TYPE_DATETIME:
-            return parameters.setParameterValue(name, *static_cast<const std::string*>(value));
+            return parameters.setParameterValue(name, *static_cast<const char* const*>(value));
         case OSCParameterDeclarations::ParameterType::PARAM_TYPE_BOOL:
             return parameters.setParameterValue(name, *static_cast<const bool*>(value));
         case OSCParameterDeclarations::ParameterType::PARAM_TYPE_UNSIGNED_INT:
@@ -2418,7 +2418,7 @@ int ScenarioPlayer::GetParameterValueToPointer(Parameters& parameters, const cha
             return parameters.getParameterValue(name, *static_cast<double*>(value));
         case OSCParameterDeclarations::ParameterType::PARAM_TYPE_STRING:
         case OSCParameterDeclarations::ParameterType::PARAM_TYPE_DATETIME:
-            return parameters.getParameterValue(name, *static_cast<std::string*>(value));
+            return parameters.getParameterValue(name, *static_cast<const char**>(value));
         case OSCParameterDeclarations::ParameterType::PARAM_TYPE_BOOL:
             return parameters.getParameterValue(name, *static_cast<bool*>(value));
         case OSCParameterDeclarations::ParameterType::PARAM_TYPE_UNSIGNED_INT:
@@ -2429,56 +2429,6 @@ int ScenarioPlayer::GetParameterValueToPointer(Parameters& parameters, const cha
             LOG_ERROR("Unexpected type: {}", ps->type);
             return -1;
     }
-}
-
-int ScenarioPlayer::SetParameterValue(const char* name, const void* value)
-{
-    return SetParameterValueFromPointer(scenarioEngine->scenarioReader->parameters, name, value);
-}
-
-int ScenarioPlayer::GetParameterValue(const char* name, void* value)
-{
-    return GetParameterValueToPointer(scenarioEngine->scenarioReader->parameters, name, value);
-}
-
-int ScenarioPlayer::GetParameterValueInt(const char* name, int& value)
-{
-    return scenarioEngine->scenarioReader->parameters.getParameterValue(name, value);
-}
-
-int ScenarioPlayer::GetParameterValueDouble(const char* name, double& value)
-{
-    return scenarioEngine->scenarioReader->parameters.getParameterValue(name, value);
-}
-
-int ScenarioPlayer::GetParameterValueString(const char* name, const char*& value)
-{
-    return scenarioEngine->scenarioReader->parameters.getParameterValue(name, value);
-}
-
-int ScenarioPlayer::GetParameterValueBool(const char* name, bool& value)
-{
-    return scenarioEngine->scenarioReader->parameters.getParameterValue(name, value);
-}
-
-int ScenarioPlayer::SetParameterValue(const char* name, int value)
-{
-    return scenarioEngine->scenarioReader->parameters.setParameterValue(name, value);
-}
-
-int ScenarioPlayer::SetParameterValue(const char* name, double value)
-{
-    return scenarioEngine->scenarioReader->parameters.setParameterValue(name, value);
-}
-
-int ScenarioPlayer::SetParameterValue(const char* name, const char* value)
-{
-    return scenarioEngine->scenarioReader->parameters.setParameterValue(name, value);
-}
-
-int ScenarioPlayer::SetParameterValue(const char* name, bool value)
-{
-    return scenarioEngine->scenarioReader->parameters.setParameterValue(name, value);
 }
 
 int ScenarioPlayer::ConvertScenarioStringToXmlDoc(const std::string& scenario, pugi::xml_document* doc)
@@ -2540,56 +2490,6 @@ int ScenarioPlayer::GetNumberOfVariables()
 const char* ScenarioPlayer::GetVariableName(int index, OSCParameterDeclarations::ParameterType* type)
 {
     return scenarioEngine->scenarioReader->variables.GetParameterName(index, type);
-}
-
-int ScenarioPlayer::SetVariableValue(const char* name, const void* value)
-{
-    return SetParameterValueFromPointer(scenarioEngine->scenarioReader->variables, name, value);
-}
-
-int ScenarioPlayer::GetVariableValue(const char* name, void* value)
-{
-    return GetParameterValueToPointer(scenarioEngine->scenarioReader->variables, name, value);
-}
-
-int ScenarioPlayer::GetVariableValueInt(const char* name, int& value)
-{
-    return scenarioEngine->scenarioReader->variables.getParameterValue(name, value);
-}
-
-int ScenarioPlayer::GetVariableValueDouble(const char* name, double& value)
-{
-    return scenarioEngine->scenarioReader->variables.getParameterValue(name, value);
-}
-
-int ScenarioPlayer::GetVariableValueString(const char* name, const char*& value)
-{
-    return scenarioEngine->scenarioReader->variables.getParameterValue(name, value);
-}
-
-int ScenarioPlayer::GetVariableValueBool(const char* name, bool& value)
-{
-    return scenarioEngine->scenarioReader->variables.getParameterValue(name, value);
-}
-
-int ScenarioPlayer::SetVariableValue(const char* name, int value)
-{
-    return scenarioEngine->scenarioReader->variables.setParameterValue(name, value);
-}
-
-int ScenarioPlayer::SetVariableValue(const char* name, double value)
-{
-    return scenarioEngine->scenarioReader->variables.setParameterValue(name, value);
-}
-
-int ScenarioPlayer::SetVariableValue(const char* name, const char* value)
-{
-    return scenarioEngine->scenarioReader->variables.setParameterValue(name, value);
-}
-
-int ScenarioPlayer::SetVariableValue(const char* name, bool value)
-{
-    return scenarioEngine->scenarioReader->variables.setParameterValue(name, value);
 }
 
 int ScenarioPlayer::GetNumberOfProperties(int index)
