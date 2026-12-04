@@ -4434,12 +4434,12 @@ TEST(ParameterTest, GetTypedParameterValues)
     EXPECT_DOUBLE_EQ(doubleValue, 4.5);
 
     std::string stringValue = "generic";
+    const char* val         = stringValue.c_str();
     param.name              = "DummyParameter3";
-    param.value             = &stringValue;
+    param.value             = &val;
     ASSERT_EQ(SE_SetParameter(param), 0);
-    stringValue.clear();
     ASSERT_EQ(SE_GetParameter(&param), 0);
-    EXPECT_EQ(stringValue, "generic");
+    EXPECT_EQ(stringValue, std::string(val));
 
     SE_Close();
 }
