@@ -483,6 +483,8 @@ int ScenarioEngine::parseScenario()
         ParseGlobalDeclarations();
     }
 
+    scenarioReader->validateGlobalParameterConstraints();
+
     scenarioReader->variables.Print("variables");  // All variables parsed at this point (not the case with parameters)
 
     // Init road manager

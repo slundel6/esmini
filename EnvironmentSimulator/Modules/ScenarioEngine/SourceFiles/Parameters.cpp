@@ -11,6 +11,8 @@
  */
 
 #include "Parameters.hpp"
+#include "OSCCommon.hpp"
+#include "OSCCondition.hpp"
 #include "ScenarioReader.hpp"
 #include "simple_expr.h"
 #include "logger.hpp"
@@ -32,7 +34,7 @@ static int SetParameterFromString(OSCParameterDeclarations::ParameterStruct& par
             param.value = value;
             break;
         case OSCParameterDeclarations::ParameterType::PARAM_TYPE_BOOL:
-            param.value = value == "true";
+            param.value = value == "true" || value == "1" || value == "1.000000";
             break;
         case OSCParameterDeclarations::ParameterType::PARAM_TYPE_DATETIME:
         {
@@ -64,6 +66,7 @@ void Parameters::addParameterDeclarations(pugi::xml_node xml_node)
 {
     paramDeclarationsSize_.push(static_cast<int>(parameterDeclarations_.Parameter.size()));
     parseParameterDeclarations(xml_node, &parameterDeclarations_);
+    validateValueConstraints(xml_node);
 }
 
 void Parameters::parseGlobalParameterDeclarations(pugi::xml_node osc_root)
@@ -303,6 +306,65 @@ std::string Parameters::ReadAttribute(pugi::xml_node node, std::string attribute
     }
 
     return return_value;
+}
+
+void Parameters::validateValueConstraints(pugi::xml_node declarationsNode)
+{
+    using Type = OSCParameterDeclarations::ParameterType;
+    for (pugi::xml_node declaration = declarationsNode.first_child(); declaration; declaration = declaration.next_sibling())
+    {
+        const auto first_group = declaration.child("ConstraintGroup");
+        if (!first_group)
+        {
+            continue;
+        }
+
+        const std::string      name      = declaration.attribute("name").value();
+        const ParameterStruct* parameter = getParameterEntry(name);
+        if (!parameter)
+        {
+            LOG_ERROR_AND_QUIT("Parameter {} not found when validating constraints", name);
+        }
+
+        bool any_group = false;
+        for (pugi::xml_node group = first_group; group; group = group.next_sibling("ConstraintGroup"))
+        {
+            bool           group_result = true;
+            pugi::xml_node constraint   = group.child("ValueConstraint");
+            if (!constraint)
+            {
+                LOG_ERROR_AND_QUIT("Empty constraint group for parameter {}", name);
+            }
+
+            for (; constraint; constraint = constraint.next_sibling("ValueConstraint"))
+            {
+                const std::string rule_text = ReadAttribute(constraint, "rule", true);
+                const std::string value     = ReadAttribute(constraint, "value", true);
+                const Rule        rule      = ParseRule(rule_text);
+                if (rule == Rule::UNDEFINED_RULE)
+                {
+                    LOG_ERROR_AND_QUIT("Invalid constraint rule '{}' for parameter {}", rule_text, name);
+                }
+
+                const Type type = parameter->type;
+                if ((type == Type::PARAM_TYPE_STRING || type == Type::PARAM_TYPE_BOOL || type == Type::PARAM_TYPE_DATETIME) &&
+                    rule != Rule::EQUAL_TO && rule != Rule::NOT_EQUAL_TO)
+                {
+                    LOG_ERROR_AND_QUIT("Constraint rule '{}' is not allowed for parameter {} of this type", rule_text, name);
+                }
+
+                const bool result = EvaluateParameterRule(*parameter, value, rule, DateTimePrecision::FRACTIONAL);
+                // Parameters in group evaluated with AND condition
+                group_result = group_result && result;
+            }
+            // If many groups they are evaluated with OR condition, if any group is true we continue the simulation
+            any_group = any_group || group_result;
+        }
+        if (!any_group)
+        {
+            LOG_ERROR_AND_QUIT("Value constraint violated for parameter {} (value '{}')", name, parameter->str_value);
+        }
+    }
 }
 
 void Parameters::parseParameterDeclarations(pugi::xml_node declarationsNode, OSCParameterDeclarations* pd)

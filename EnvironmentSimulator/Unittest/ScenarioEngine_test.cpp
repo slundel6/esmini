@@ -1938,6 +1938,159 @@ TEST(ParameterTest, VariantValuesStayConsistent)
     EXPECT_EQ(params.getParameterEntry("text")->str_value, "typed");
 }
 
+TEST(ParameterTest, ValueConstraints)
+{
+    Parameters& params = ScenarioReader::parameters;
+    params.Clear();
+    pugi::xml_document doc;
+    ASSERT_TRUE(doc.load_string(R"(
+        <ParameterDeclarations>
+          <ParameterDeclaration name="limit" parameterType="double" value="10"/>
+          <ParameterDeclaration name="number" parameterType="double" value="5">
+            <ConstraintGroup>
+              <ValueConstraint rule="greaterOrEqual" value="2"/>
+              <ValueConstraint rule="lessThan" value="${$limit + 1}"/>
+            </ConstraintGroup>
+            <ConstraintGroup><ValueConstraint rule="equalTo" value="20"/></ConstraintGroup>
+          </ParameterDeclaration>
+          <ParameterDeclaration name="text" parameterType="string" value="hello">
+            <ConstraintGroup><ValueConstraint rule="notEqualTo" value="world"/></ConstraintGroup>
+          </ParameterDeclaration>
+          <ParameterDeclaration name="flag" parameterType="boolean" value="1">
+            <ConstraintGroup><ValueConstraint rule="equalTo" value="true"/></ConstraintGroup>
+          </ParameterDeclaration>
+          <ParameterDeclaration name="time" parameterType="dateTime" value="2025-01-01T10:00:00.123Z">
+            <ConstraintGroup><ValueConstraint rule="equalTo" value="2025-01-01T11:00:00.1230+01:00"/></ConstraintGroup>
+          </ParameterDeclaration>
+          <ParameterDeclaration name="count" parameterType="unsignedInt" value="4294967295">
+            <ConstraintGroup><ValueConstraint rule="greaterThan" value="4294967294"/></ConstraintGroup>
+          </ParameterDeclaration>
+        </ParameterDeclarations>)"));
+    pugi::xml_node declarations = doc.child("ParameterDeclarations");
+    params.parseGlobalParameterDeclarations(declarations);
+    EXPECT_NO_THROW(params.validateValueConstraints(declarations));
+
+    ASSERT_EQ(params.setParameterValue("number", 20.0), 0);
+    EXPECT_NO_THROW(params.validateValueConstraints(declarations));
+    ASSERT_EQ(params.setParameterValue("number", 11.0), 0);
+    EXPECT_THROW(params.validateValueConstraints(declarations), std::runtime_error);
+    ASSERT_EQ(params.setParameterValue("number", 5.0), 0);
+
+    pugi::xml_node time_constraint =
+        declarations.find_child_by_attribute("ParameterDeclaration", "name", "time").child("ConstraintGroup").child("ValueConstraint");
+    time_constraint.attribute("value") = "2025-01-01T10:00:00.124Z";
+    EXPECT_THROW(params.validateValueConstraints(declarations), std::runtime_error);
+    time_constraint.attribute("rule") = "notEqualTo";
+    EXPECT_NO_THROW(params.validateValueConstraints(declarations));
+    time_constraint.attribute("rule") = "lessThan";
+    EXPECT_THROW(params.validateValueConstraints(declarations), std::runtime_error);
+    params.Clear();
+}
+
+TEST(ParameterTest, LocalValueConstraintsAndInvalidDefinitions)
+{
+    Parameters& params = ScenarioReader::parameters;
+    params.Clear();
+    pugi::xml_document doc;
+    ASSERT_TRUE(doc.load_string(R"(
+        <ParameterDeclarations>
+          <ParameterDeclaration name="local" parameterType="integer" value="3">
+            <ConstraintGroup><ValueConstraint rule="lessOrEqual" value="4"/></ConstraintGroup>
+          </ParameterDeclaration>
+        </ParameterDeclarations>)"));
+    pugi::xml_node                            declarations = doc.child("ParameterDeclarations");
+    OSCParameterDeclarations::ParameterStruct assignment;
+    assignment.name      = "local";
+    assignment.str_value = "5";
+    params.catalog_param_assignments.push_back(assignment);
+    EXPECT_THROW(params.addParameterDeclarations(declarations), std::runtime_error);
+    params.Clear();
+    assignment.str_value = "4";
+    params.catalog_param_assignments.push_back(assignment);
+    EXPECT_NO_THROW(params.addParameterDeclarations(declarations));
+    params.RestoreParameterDeclarations();
+
+    pugi::xml_node constraint     = declarations.child("ParameterDeclaration").child("ConstraintGroup").child("ValueConstraint");
+    constraint.attribute("value") = "${1 + 2}";
+    constraint.attribute("rule")  = "equalTo";
+    EXPECT_NO_THROW(params.addParameterDeclarations(declarations));
+    params.RestoreParameterDeclarations();
+    constraint.attribute("value") = "4";
+    constraint.attribute("rule")  = "invalid";
+    EXPECT_THROW(params.addParameterDeclarations(declarations), std::runtime_error);
+    params.Clear();
+    declarations.child("ParameterDeclaration").child("ConstraintGroup").remove_child("ValueConstraint");
+    EXPECT_THROW(params.addParameterDeclarations(declarations), std::runtime_error);
+    params.Clear();
+}
+
+TEST(ParameterTest, ValueConstraintsMatchParameterConditions)
+{
+    Parameters& params = ScenarioReader::parameters;
+    params.Clear();
+    pugi::xml_document doc;
+    ASSERT_TRUE(doc.load_string(R"(
+        <ParameterDeclarations>
+          <ParameterDeclaration name="number" parameterType="double" value="1">
+            <ConstraintGroup><ValueConstraint rule="equalTo" value="1"/></ConstraintGroup>
+          </ParameterDeclaration>
+        </ParameterDeclarations>)"));
+    pugi::xml_node declarations = doc.child("ParameterDeclarations");
+    pugi::xml_node constraint   = declarations.child("ParameterDeclaration").child("ConstraintGroup").child("ValueConstraint");
+    params.parseGlobalParameterDeclarations(declarations);
+
+    TrigByParameter condition;
+    condition.parameters_                                   = &params;
+    condition.parameterRef_                                 = "number";
+    const std::array<std::pair<const char*, Rule>, 6> rules = {{{"equalTo", Rule::EQUAL_TO},
+                                                                {"notEqualTo", Rule::NOT_EQUAL_TO},
+                                                                {"greaterThan", Rule::GREATER_THAN},
+                                                                {"greaterOrEqual", Rule::GREATER_OR_EQUAL},
+                                                                {"lessThan", Rule::LESS_THAN},
+                                                                {"lessOrEqual", Rule::LESS_OR_EQUAL}}};
+    TrigByVariable                                    variable_condition;
+    variable_condition.variables_   = &params;
+    variable_condition.variableRef_ = "number";
+    for (const auto& entry : rules)
+    {
+        constraint.attribute("rule") = entry.first;
+        condition.rule_              = entry.second;
+        variable_condition.rule_     = entry.second;
+        for (const char* value : {"1", "1.0000005", "1.000002", "0.9999995", "0.999998"})
+        {
+            constraint.attribute("value") = value;
+            condition.value_              = value;
+            variable_condition.value_     = value;
+            EXPECT_EQ(variable_condition.CheckCondition(0), condition.CheckCondition(0));
+            if (condition.CheckCondition(0))
+                EXPECT_NO_THROW(params.validateValueConstraints(declarations)) << entry.first << " " << value;
+            else
+                EXPECT_THROW(params.validateValueConstraints(declarations), std::runtime_error) << entry.first << " " << value;
+        }
+    }
+    params.Clear();
+}
+
+TEST(ParameterTest, ConstraintsUseStartupCallbackValues)
+{
+    pugi::xml_document doc;
+    ASSERT_TRUE(doc.load_file("../../../EnvironmentSimulator/Unittest/xosc/parameter_overwrite.xosc"));
+    pugi::xml_node declaration                    = doc.child("OpenSCENARIO").child("ParameterDeclarations").append_child("ParameterDeclaration");
+    declaration.append_attribute("name")          = "constrained";
+    declaration.append_attribute("parameterType") = "double";
+    declaration.append_attribute("value")         = "0";
+    pugi::xml_node constraint                     = declaration.append_child("ConstraintGroup").append_child("ValueConstraint");
+    constraint.append_attribute("rule")           = "greaterThan";
+    constraint.append_attribute("value")          = "1";
+
+    RegisterParameterDeclarationCallback([](void*) { ScenarioReader::parameters.setParameterValue("constrained", 2.0); }, nullptr);
+    {
+        ScenarioEngine engine(doc);
+        EXPECT_EQ(ScenarioReader::parameters.getParameterEntry("constrained")->str_value, "2.000000");
+    }
+    RegisterParameterDeclarationCallback(nullptr, nullptr);
+}
+
 TEST(ParameterTest, DateTimeAndUnsignedValues)
 {
     pugi::xml_document xml_doc;

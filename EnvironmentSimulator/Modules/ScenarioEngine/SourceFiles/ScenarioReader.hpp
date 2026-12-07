@@ -110,6 +110,10 @@ namespace scenarioengine
         {
             parameters.parseGlobalParameterDeclarations(osc_root_.child("ParameterDeclarations"));
         }
+        void validateGlobalParameterConstraints()
+        {
+            parameters.validateValueConstraints(osc_root_.child("ParameterDeclarations"));
+        }
         void parseGlobalVariableDeclarations()
         {
             variables.parseGlobalParameterDeclarations(osc_root_.child("VariableDeclarations"));

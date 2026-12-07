@@ -73,6 +73,7 @@ namespace scenarioengine
         // ParameterDeclarations
         void        parseGlobalParameterDeclarations(pugi::xml_node osc_root);
         void        parseParameterDeclarations(pugi::xml_node declarationsNode, OSCParameterDeclarations* pd);
+        void        validateValueConstraints(pugi::xml_node declarationsNode);
         std::string getParameter(std::string name);
 
         ParameterStruct* getParameterEntry(std::string name);
