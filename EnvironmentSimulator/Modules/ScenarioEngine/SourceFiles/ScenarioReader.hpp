@@ -222,4 +222,11 @@ namespace scenarioengine
         Object*         ResolveObjectReference(std::string name);
     };
 
+    // For propagating of parameter violations when reading scenarios
+    class ConstraintViolation : public std::runtime_error
+    {
+    public:
+        using std::runtime_error::runtime_error;
+    };
+
 }  // namespace scenarioengine

@@ -362,7 +362,7 @@ void Parameters::validateValueConstraints(pugi::xml_node declarationsNode)
         }
         if (!any_group)
         {
-            LOG_ERROR_AND_QUIT("Value constraint violated for parameter {} (value '{}')", name, parameter->str_value);
+            throw ConstraintViolation(fmt::format("Value constraint violated for parameter {} (value '{}')", name, parameter->str_value));
         }
     }
 }

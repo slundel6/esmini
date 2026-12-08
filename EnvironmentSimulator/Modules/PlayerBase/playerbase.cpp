@@ -1984,7 +1984,12 @@ int ScenarioPlayer::Init()
     // register list of injected actions to the scenario engine
     scenarioEngine->SetInjectedActionsPtr(player_server_->GetInjectedActionsPtr());
 
-    if (scenarioEngine->GetInitStatus() != 0)
+    const int status = scenarioEngine->GetInitStatus();
+    if (status == CONSTRAINT_VIOLATION)
+    {
+        return status;
+    }
+    else if (status != 0)
     {
         return -1;
     }
