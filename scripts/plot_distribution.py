@@ -8,6 +8,7 @@ import sys
 import matplotlib.pyplot as plt
 
 
+CONSTRAINT_VIOLATION = re.compile(r"\bValue constraint violated\b", re.IGNORECASE)
 PERMUTATION = re.compile(r"\bParameter permutation \d+/\d+\b", re.IGNORECASE)
 PARAMETERS = re.compile(r"\b\d+ parameters\b", re.IGNORECASE)
 PARAMETER = re.compile(
@@ -21,6 +22,9 @@ def read_values(filename, parameter):
     in_permutation = False
     found_in_permutation = False
     with filename.open(encoding="utf-8") as logfile:
+        if any(CONSTRAINT_VIOLATION.search(line) for line in logfile):
+            return None
+        logfile.seek(0)
         for line_number, line in enumerate(logfile, 1):
             if PERMUTATION.search(line):
                 in_parameters = True
@@ -91,8 +95,12 @@ def main():
         if not files:
             parser.error("no matching .txt files in {}".format(args.dir))
         values = []
+        file_count = 0
         for filename in files:
             file_values = read_values(filename, args.param)
+            if file_values is None:
+                continue
+            file_count += 1
             if not file_values:
                 print(
                     "Warning: {} not found in parameter blocks in {}".format(
@@ -106,7 +114,7 @@ def main():
     if not values:
         parser.error("no values found for {}".format(args.param))
 
-    print("Plotting {} values from {} files".format(len(values), len(files)))
+    print("Plotting {} values from {} files".format(len(values), file_count))
     try:
         numeric_values = [float(value) for value in values]
     except ValueError:
