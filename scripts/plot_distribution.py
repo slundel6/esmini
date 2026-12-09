@@ -21,12 +21,15 @@ def read_values(filename, parameter):
     in_parameters = False
     in_permutation = False
     found_in_permutation = False
+    violated = False
     with filename.open(encoding="utf-8") as logfile:
-        if any(CONSTRAINT_VIOLATION.search(line) for line in logfile):
-            return None
-        logfile.seek(0)
         for line_number, line in enumerate(logfile, 1):
+            if CONSTRAINT_VIOLATION.search(line):
+                violated = True
+                continue
             if PERMUTATION.search(line):
+                values = []
+                violated = False
                 in_parameters = True
                 in_permutation = True
                 found_in_permutation = False
@@ -45,19 +48,21 @@ def read_values(filename, parameter):
                 continue
             if in_permutation:
                 found_in_permutation = True
-            try:
-                value = float(match.group(2))
-            except ValueError:
-                values.append(match.group(2))
-                continue
-            if not math.isfinite(value):
-                raise ValueError(
-                    "{}:{}: {} has a non-finite value".format(
-                        filename, line_number, parameter
-                    )
+            values.append((match.group(2), line_number))
+    if violated:
+        return None
+    for value, line_number in values:
+        try:
+            numeric_value = float(value)
+        except ValueError:
+            continue
+        if not math.isfinite(numeric_value):
+            raise ValueError(
+                "{}:{}: {} has a non-finite value".format(
+                    filename, line_number, parameter
                 )
-            values.append(match.group(2))
-    return values
+            )
+    return [value for value, _ in values]
 
 
 def main():

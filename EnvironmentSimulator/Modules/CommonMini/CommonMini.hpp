@@ -1460,9 +1460,9 @@ public:
     }
 
     // Preserve independent, reproducible streams for each run of a parameter set.
-    void SetSeedForRun(unsigned int seed, unsigned int index)
+    void SetSeedForRun(unsigned int seed, unsigned int index, unsigned int attempt = 0)
     {
-        std::seed_seq seq{seed, uint32_t{0}, index};
+        std::seed_seq seq{seed, attempt, index};
         uint32_t      run_seed;
         seq.generate(&run_seed, &run_seed + 1);
         SetSeed(run_seed);

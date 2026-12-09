@@ -638,7 +638,7 @@ const std::vector<OSCParameterDistribution::ParameterValueEntry>& OSCParameterDi
 
     // Dedicated generator, not SE_Env::Inst().GetRand(), to not interfere with the global --seed controlled sequence
     SE_Rand rand;
-    rand.SetSeedForRun(stochastic_.random_seed, static_cast<unsigned int>(index_));
+    rand.SetSeedForRun(stochastic_.random_seed, static_cast<unsigned int>(index_), stochastic_sample_attempt_);
 
     stochastic_sample_.clear();
     for (const auto& dist : stochastic_.distributions)
@@ -774,8 +774,9 @@ void OSCParameterDistribution::Reset()
     param_list_.clear();
     stochastic_ = Stochastic();
     stochastic_sample_.clear();
-    stochastic_sample_index_ = -1;
-    isDeterministic          = true;
+    stochastic_sample_index_   = -1;
+    stochastic_sample_attempt_ = 0;
+    isDeterministic            = true;
     filename_.clear();
     scenario_filename_.clear();
     index_           = -1;
@@ -795,6 +796,11 @@ int OSCParameterDistribution::SetIndex(unsigned int index)
         return -1;
     }
 
+    if (index_ != static_cast<int>(index))
+    {
+        stochastic_sample_attempt_ = 0;
+        stochastic_sample_index_   = -1;
+    }
     index_           = static_cast<int>(index);
     requested_index_ = -1;  // set directly, no request
 
@@ -810,9 +816,30 @@ int OSCParameterDistribution::IncrementIndex()
     }
 
     index_++;
-    requested_index_ = -1;  // indicate calculated, not requested
+    stochastic_sample_attempt_ = 0;
+    requested_index_           = -1;  // indicate calculated, not requested
 
     return index_;
+}
+
+int OSCParameterDistribution::Resample()
+{
+    constexpr unsigned int max_resamples = 1000;
+    if (isDeterministic || index_ < 0)
+    {
+        return -1;
+    }
+    if (stochastic_sample_attempt_ >= max_resamples)
+    {
+        LOG_WARN("Skipping permutation {} after {} unsuccessful resamples", index_, max_resamples);
+        return -1;
+    }
+
+    ++stochastic_sample_attempt_;
+    stochastic_sample_index_ = -1;
+    requested_index_         = index_;
+    LOG_WARN("Resampling permutation {} after constraint violation (attempt {}/{})", index_, stochastic_sample_attempt_, max_resamples);
+    return 0;
 }
 
 int OSCParameterDistribution::SetRequestedIndex(unsigned int index)

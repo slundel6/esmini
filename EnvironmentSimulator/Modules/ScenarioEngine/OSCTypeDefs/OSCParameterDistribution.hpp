@@ -104,7 +104,12 @@ namespace scenarioengine
         {
             return requested_index_;
         }
-        int IncrementIndex();
+        int  IncrementIndex();
+        int  Resample();
+        bool HasPendingResample() const
+        {
+            return stochastic_sample_attempt_ > 0 && requested_index_ == index_;
+        }
 
         // Values for the selected run, regardless of distribution type.
         unsigned int        GetNumParameters();
@@ -138,13 +143,14 @@ namespace scenarioengine
         int ParseStochasticDistribution(pugi::xml_node node, StochasticDistribution& dist);
         int ParseRange(pugi::xml_node node, DistributionRange& range, bool required);
 
-        // Samples are reproducible from the seed and run index, independently of execution order.
+        // Samples are reproducible from the seed, run index and attempt, independently of execution order.
         const std::vector<ParameterValueEntry>& GetStochasticSample();
         std::string                             SampleDistribution(const StochasticDistribution& dist, SE_Rand& rand);
 
         Stochastic                       stochastic_;
         std::vector<ParameterValueEntry> stochastic_sample_;
-        int                              stochastic_sample_index_ = -1;
+        int                              stochastic_sample_index_   = -1;
+        unsigned int                     stochastic_sample_attempt_ = 0;
 
         // Shared input and run state.
         std::string        filename_;

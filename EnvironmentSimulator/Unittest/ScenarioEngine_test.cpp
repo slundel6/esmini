@@ -3677,6 +3677,63 @@ TEST(DistributionTest, TestStochasticDistributionReproducibility)
     }
 }
 
+TEST(DistributionTest, TestStochasticResampling)
+{
+    OSCParameterDistribution dist;
+    ASSERT_EQ(dist.Load("../../../resources/xosc/cut-in_parameter_set_stochastic.xosc"), 0);
+    ASSERT_EQ(dist.SetIndex(0), 0);
+
+    auto sample = [&dist]()
+    {
+        std::vector<std::string> values;
+        for (unsigned int i = 0; i < dist.GetNumParameters(); ++i)
+        {
+            values.push_back(dist.GetParamValue(i));
+        }
+        return values;
+    };
+
+    const auto initial = sample();
+    ASSERT_EQ(dist.Resample(), 0);
+    EXPECT_EQ(dist.GetIndex(), 0);
+    EXPECT_EQ(dist.GetRequestedIndex(), 0);
+    EXPECT_TRUE(dist.HasPendingResample());
+    const auto retry = sample();
+    EXPECT_NE(retry, initial);
+    EXPECT_EQ(sample(), retry);
+    ASSERT_EQ(dist.SetIndex(0), 0);
+    EXPECT_FALSE(dist.HasPendingResample());
+    EXPECT_EQ(sample(), retry);
+
+    ASSERT_EQ(dist.SetIndex(1), 0);
+    ASSERT_EQ(dist.SetIndex(0), 0);
+    EXPECT_EQ(sample(), initial);
+
+    ASSERT_EQ(dist.SetIndex(1), 0);
+    const auto next = sample();
+    ASSERT_EQ(dist.SetIndex(0), 0);
+    EXPECT_EQ(sample(), initial);
+    ASSERT_EQ(dist.Resample(), 0);
+    EXPECT_EQ(sample(), retry);
+    ASSERT_EQ(dist.IncrementIndex(), 1);
+    EXPECT_EQ(sample(), next);
+
+    for (unsigned int i = 0; i < 1000; ++i)
+    {
+        ASSERT_EQ(dist.Resample(), 0);
+        ASSERT_EQ(dist.SetIndex(1), 0);
+    }
+    EXPECT_EQ(dist.Resample(), -1);
+    EXPECT_FALSE(dist.HasPendingResample());
+    ASSERT_EQ(dist.IncrementIndex(), 2);
+    EXPECT_EQ(dist.Resample(), 0);
+
+    dist.Reset();
+    ASSERT_EQ(dist.Load("../../../resources/xosc/cut-in_parameter_set.xosc"), 0);
+    ASSERT_EQ(dist.SetIndex(0), 0);
+    EXPECT_EQ(dist.Resample(), -1);
+}
+
 class DistributionOpenDriveTest : public testing::Test
 {
 protected:
