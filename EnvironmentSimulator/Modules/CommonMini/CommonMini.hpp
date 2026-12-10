@@ -850,6 +850,12 @@ int64_t GetEpochTimeFromString(const std::string& datetime);
 bool ParseDateTimeToUTC(const std::string& datetime, int64_t& seconds);
 
 /**
+ * Format whole UTC Unix seconds as an XML dateTime.
+ * The fractional seconds and timezone suffix (Z or +hh:mm/-hh:mm) are copied from reference, if it has none the result has none either.
+ */
+std::string FormatDateTimeFromUTC(int64_t seconds, const std::string& reference);
+
+/**
  * Converts a time in seconds to a sun intensity factor.
  * The sun intensity factor is calculated based on the time of day, where 0 seconds corresponds to midnight (00:00:00)
  * and 86400 seconds corresponds to the end of the day (23:59:59).

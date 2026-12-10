@@ -541,8 +541,7 @@ void Parameters::validateValueConstraints(pugi::xml_node declarationsNode)
                     LOG_ERROR_AND_QUIT("Invalid constraint rule '{}' for parameter {}", rule_text, name);
                 }
 
-                if ((type == Type::PARAM_TYPE_STRING || type == Type::PARAM_TYPE_BOOL || type == Type::PARAM_TYPE_DATETIME) &&
-                    rule != Rule::EQUAL_TO && rule != Rule::NOT_EQUAL_TO)
+                if ((type == Type::PARAM_TYPE_STRING || type == Type::PARAM_TYPE_BOOL) && rule != Rule::EQUAL_TO && rule != Rule::NOT_EQUAL_TO)
                 {
                     LOG_ERROR_AND_QUIT("Constraint rule '{}' is not allowed for parameter {} of this type", rule_text, name);
                 }
@@ -588,6 +587,34 @@ void Parameters::validateValueConstraints(pugi::xml_node declarationsNode)
                 {
                     capped = is_integer ? std::to_string(static_cast<long long>(result)) : fmt::format("{}", result);
                     ok     = true;
+                }
+            }
+            else if (type == Type::PARAM_TYPE_DATETIME)
+            {
+                // Cap in whole UTC seconds, 1 s being the step to get inside an open bound, then restore the timezone of the original value
+                int64_t                      current_seconds = 0;
+                std::vector<ConstraintGroup> seconds_groups;
+                ok = ParseDateTimeToUTC(parameter->str_value, current_seconds);
+                for (const auto& group : groups)
+                {
+                    ConstraintGroup seconds_group;
+                    for (const auto& [rule, str] : group)
+                    {
+                        int64_t seconds = 0;
+                        ok              = ok && ParseDateTimeToUTC(str, seconds);
+                        seconds_group.emplace_back(rule, std::to_string(seconds));
+                    }
+                    seconds_groups.push_back(std::move(seconds_group));
+                }
+
+                double result = 0.0;
+                if (ok && CapNumeric(seconds_groups, static_cast<double>(current_seconds), true, -std::numeric_limits<double>::infinity(), result))
+                {
+                    capped = FormatDateTimeFromUTC(static_cast<int64_t>(result), parameter->str_value);
+                }
+                else
+                {
+                    ok = false;
                 }
             }
             else  // STRING, BOOL
