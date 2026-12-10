@@ -15,6 +15,9 @@
 #include <string.h>
 #include "pugixml.hpp"
 #include "OSCParameterDeclarations.hpp"
+#include "OSCCommon.hpp"
+#include <string>
+#include <utility>
 #include <vector>
 #include <stack>
 #include <type_traits>
@@ -22,6 +25,9 @@
 namespace scenarioengine
 {
 #define PARAMETER_PREFIX '$'
+
+    // Constraints of one ConstraintGroup, evaluated with AND: (rule, value) pairs
+    using ConstraintGroup = std::vector<std::pair<Rule, std::string>>;
 
     class Parameters
     {

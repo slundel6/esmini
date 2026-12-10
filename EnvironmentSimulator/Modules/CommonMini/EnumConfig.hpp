@@ -126,8 +126,8 @@ namespace esmini_options
         OSI_TC_FILE,                     // 114
         OSI_TC_FILE_SUFFIX,              // 115
         OSI_FILES,                       // 116
-        VALUE_CONSTRAINT_MODE,
-        CONFIGS_COUNT  // this must be the last enum value
+        VALUE_CONSTRAINT_MODE,           // 117
+        CONFIGS_COUNT                    // this must be the last enum value
     };
 
     static const std::unordered_map<std::string, CONFIG_ENUM> configStrKeyEnumMap = {

@@ -1653,7 +1653,7 @@ int ScenarioPlayer::Init()
     opt.AddOption("traj_filter", "Simple filter merging close points. Set 0.0 to disable", "radius", "0.1", true);
     opt.AddOption("tunnel_transparency", "Set level of transparency for generated tunnels [0:1]", "transparency", "0.0");
     opt.AddOption("use_signs_in_external_model", "When external scenegraph 3D model is loaded, skip creating signs from OpenDRIVE");
-    opt.AddOption("value_constraint_mode", "Behavior on parameter constraint violation (only error is currently supported)", "mode", "error", true);
+    opt.AddOption("value_constraint_mode", "Behavior on parameter constraint violation (\"warn\", \"error\", \"cap\")", "mode", "error", true);
     opt.AddOption("vehicle_dynamics", "Visualize simple vehicle dynamics", "<pitch,roll,tension>[,damping]", "2,5,25", false, false);
     opt.AddOption("version", "Show version and quit");
     opt.AddOption("view_mode",
@@ -1675,12 +1675,6 @@ int ScenarioPlayer::Init()
     if (opt.ParseArgs(argc_, argv_) != 0)
     {
         PrintUsage();
-        return -2;
-    }
-
-    if (opt.GetOptionValue("value_constraint_mode") != "error")
-    {
-        LOG_ERROR("Unsupported value_constraint_mode '{}'; only 'error' is supported", opt.GetOptionValue("value_constraint_mode"));
         return -2;
     }
 
