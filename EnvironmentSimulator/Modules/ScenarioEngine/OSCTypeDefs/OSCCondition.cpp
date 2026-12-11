@@ -87,31 +87,12 @@ std::string Rule2Str(Rule rule)
     return "unknown";
 }
 
-static std::string DateTimeFraction(const std::string& value)
+bool EvaluateDateTimeRule(const std::string& lhs, const std::string& rhs, Rule rule)
 {
-    const size_t dot = value.find('.');
-    if (dot == std::string::npos)
-    {
-        return "";
-    }
-    const size_t end      = value.find_first_not_of("0123456789", dot + 1);
-    std::string  fraction = value.substr(dot + 1, end - dot - 1);
-    const size_t last     = fraction.find_last_not_of('0');
-    return last == std::string::npos ? "" : fraction.substr(0, last + 1);
-}
-
-static bool EvaluateDateTimeRule(const std::string& lhs, const std::string& rhs, Rule rule, DateTimePrecision precision)
-{
-    int64_t lhs_seconds = 0;
-    int64_t rhs_seconds = 0;
-    if (!ParseDateTimeToUTC(lhs, lhs_seconds) || !ParseDateTimeToUTC(rhs, rhs_seconds))
+    int comparison = 0;
+    if (!CompareDateTimes(lhs, rhs, comparison))
     {
         return false;
-    }
-    int comparison = lhs_seconds < rhs_seconds ? -1 : lhs_seconds > rhs_seconds ? 1 : 0;
-    if (comparison == 0 && precision == DateTimePrecision::FRACTIONAL)
-    {
-        comparison = DateTimeFraction(lhs).compare(DateTimeFraction(rhs));
     }
     switch (rule)
     {
@@ -264,10 +245,7 @@ bool scenarioengine::EvaluateRule(bool a, bool b, Rule rule)
     return false;
 }
 
-bool scenarioengine::EvaluateParameterRule(const OSCParameterDeclarations::ParameterStruct& parameter,
-                                           const std::string&                               value,
-                                           Rule                                             rule,
-                                           DateTimePrecision                                precision)
+bool scenarioengine::EvaluateParameterRule(const OSCParameterDeclarations::ParameterStruct& parameter, const std::string& value, Rule rule)
 {
     using Type = OSCParameterDeclarations::ParameterType;
     if (parameter.type == Type::PARAM_TYPE_INTEGER)
@@ -296,7 +274,7 @@ bool scenarioengine::EvaluateParameterRule(const OSCParameterDeclarations::Param
     }
     else if (parameter.type == Type::PARAM_TYPE_DATETIME)
     {
-        return EvaluateDateTimeRule(std::get<std::string>(parameter.value), value, rule, precision);
+        return EvaluateDateTimeRule(std::get<std::string>(parameter.value), value, rule);
     }
     LOG_ERROR("Unexpected {} type: {}", parameter.variable ? "variable" : "parameter", parameter.type);
     return false;

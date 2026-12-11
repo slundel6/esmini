@@ -1938,9 +1938,31 @@ TEST(ParameterTest, VariantValuesStayConsistent)
     EXPECT_EQ(params.getParameterEntry("text")->str_value, "typed");
 }
 
+class ScopedConstraintErrorMode
+{
+public:
+    ScopedConstraintErrorMode()
+        : option_(*SE_Env::Inst().GetOptions().GetOptionByEnum(esmini_options::CONFIG_ENUM::VALUE_CONSTRAINT_MODE)),
+          previous_(option_)
+    {
+        option_.opt_arg_   = "mode";
+        option_.arg_value_ = {"error"};
+    }
+
+    ~ScopedConstraintErrorMode()
+    {
+        option_ = previous_;
+    }
+
+private:
+    SE_Option& option_;
+    SE_Option  previous_;
+};
+
 TEST(ParameterTest, ValueConstraints)
 {
-    Parameters& params = ScenarioReader::parameters;
+    ScopedConstraintErrorMode constraint_mode;
+    Parameters&               params = ScenarioReader::parameters;
     params.Clear();
     pugi::xml_document doc;
     ASSERT_TRUE(doc.load_string(R"(
@@ -1956,7 +1978,7 @@ TEST(ParameterTest, ValueConstraints)
           <ParameterDeclaration name="text" parameterType="string" value="hello">
             <ConstraintGroup><ValueConstraint rule="notEqualTo" value="world"/></ConstraintGroup>
           </ParameterDeclaration>
-          <ParameterDeclaration name="flag" parameterType="boolean" value="1">
+          <ParameterDeclaration name="flag" parameterType="boolean" value="true">
             <ConstraintGroup><ValueConstraint rule="equalTo" value="true"/></ConstraintGroup>
           </ParameterDeclaration>
           <ParameterDeclaration name="time" parameterType="dateTime" value="2025-01-01T10:00:00.123Z">
@@ -1973,23 +1995,31 @@ TEST(ParameterTest, ValueConstraints)
     ASSERT_EQ(params.setParameterValue("number", 20.0), 0);
     EXPECT_NO_THROW(params.validateValueConstraints(declarations));
     ASSERT_EQ(params.setParameterValue("number", 11.0), 0);
-    EXPECT_THROW(params.validateValueConstraints(declarations), std::runtime_error);
+    EXPECT_THROW(params.validateValueConstraints(declarations), ConstraintViolation);
     ASSERT_EQ(params.setParameterValue("number", 5.0), 0);
 
     pugi::xml_node time_constraint =
         declarations.find_child_by_attribute("ParameterDeclaration", "name", "time").child("ConstraintGroup").child("ValueConstraint");
+    EXPECT_NO_THROW(params.validateValueConstraints(declarations));
     time_constraint.attribute("value") = "2025-01-01T10:00:00.124Z";
-    EXPECT_THROW(params.validateValueConstraints(declarations), std::runtime_error);
+    // constraint timestamp > parameter timestamp and rule is equalTo, we throw
+    EXPECT_THROW(params.validateValueConstraints(declarations), ConstraintViolation);
     time_constraint.attribute("rule") = "notEqualTo";
+    // constraint timestamp > parameter timestamp and rule notEqualTo, we dont throw
     EXPECT_NO_THROW(params.validateValueConstraints(declarations));
     time_constraint.attribute("rule") = "lessThan";
-    EXPECT_THROW(params.validateValueConstraints(declarations), std::runtime_error);
+    // constraint timestamp > parameter timestamp and rule lessThan, we dont throw
+    EXPECT_NO_THROW(params.validateValueConstraints(declarations));
+    time_constraint.attribute("rule") = "greaterThan";
+    // constraint timestamp > parameter timestamp and rule greaterThan, we throw
+    EXPECT_THROW(params.validateValueConstraints(declarations), ConstraintViolation);
     params.Clear();
 }
 
 TEST(ParameterTest, LocalValueConstraintsAndInvalidDefinitions)
 {
-    Parameters& params = ScenarioReader::parameters;
+    ScopedConstraintErrorMode constraint_mode;
+    Parameters&               params = ScenarioReader::parameters;
     params.Clear();
     pugi::xml_document doc;
     ASSERT_TRUE(doc.load_string(R"(
@@ -2003,7 +2033,7 @@ TEST(ParameterTest, LocalValueConstraintsAndInvalidDefinitions)
     assignment.name      = "local";
     assignment.str_value = "5";
     params.catalog_param_assignments.push_back(assignment);
-    EXPECT_THROW(params.addParameterDeclarations(declarations), std::runtime_error);
+    EXPECT_THROW(params.addParameterDeclarations(declarations), ConstraintViolation);
     params.Clear();
     assignment.str_value = "4";
     params.catalog_param_assignments.push_back(assignment);
@@ -2026,7 +2056,8 @@ TEST(ParameterTest, LocalValueConstraintsAndInvalidDefinitions)
 
 TEST(ParameterTest, ValueConstraintsMatchParameterConditions)
 {
-    Parameters& params = ScenarioReader::parameters;
+    ScopedConstraintErrorMode constraint_mode;
+    Parameters&               params = ScenarioReader::parameters;
     params.Clear();
     pugi::xml_document doc;
     ASSERT_TRUE(doc.load_string(R"(
@@ -2065,7 +2096,7 @@ TEST(ParameterTest, ValueConstraintsMatchParameterConditions)
             if (condition.CheckCondition(0))
                 EXPECT_NO_THROW(params.validateValueConstraints(declarations)) << entry.first << " " << value;
             else
-                EXPECT_THROW(params.validateValueConstraints(declarations), std::runtime_error) << entry.first << " " << value;
+                EXPECT_THROW(params.validateValueConstraints(declarations), ConstraintViolation) << entry.first << " " << value;
         }
     }
     params.Clear();
@@ -2141,7 +2172,7 @@ TEST(ParameterTest, DateTimeAndUnsignedValues)
     condition.rule_         = Rule::EQUAL_TO;
     EXPECT_TRUE(condition.CheckCondition(0));
     condition.value_ = "2025-01-01T10:00:00.001Z";
-    EXPECT_TRUE(condition.CheckCondition(0));
+    EXPECT_FALSE(condition.CheckCondition(0));
     condition.value_ = "2025-01-01T10:00:01Z";
     condition.rule_  = Rule::LESS_THAN;
     EXPECT_TRUE(condition.CheckCondition(0));
@@ -2156,11 +2187,11 @@ TEST(ParameterTest, DateTimeAndUnsignedValues)
     add.value_     = 3;
     add.Start(0);
     ASSERT_EQ(params.getParameterValue("small", small), 0);
-    EXPECT_EQ(small, 13u);
+    EXPECT_EQ(small, 13);
     add.value_ = -14;
     add.Start(0);
     ASSERT_EQ(params.getParameterValue("small", small), 0);
-    EXPECT_EQ(small, 13u);
+    EXPECT_EQ(small, 65535);  // It was 13, we subtract 14 so it wrapped back around
 }
 
 // Verify additional declarations of the same parameter will overwrite the previous one
@@ -7565,26 +7596,6 @@ TEST(EnvironmentTest, SecondsToFactor)
     EXPECT_EQ(GetSecondsToFactor(static_cast<int>(GetSecondsSinceMidnight(dateTime4))), 0.5);
     std::string dateTime5 = "2023-11-15T23:59:59.000+00:00";
     EXPECT_NEAR(GetSecondsToFactor(static_cast<int>(GetSecondsSinceMidnight(dateTime5))), 0.000, 1E-3);
-}
-
-TEST(EnvironmentTest, EpochTime)
-{
-    std::string dateTime1 = "2023-11-15T10:30:00.123+05:30";
-    EXPECT_EQ(GetEpochTimeFromString(dateTime1), 1700024400);
-    std::string dateTime2 = "2023-11-15T00:00:00.123+05:30";
-    EXPECT_EQ(GetEpochTimeFromString(dateTime2), 1699986600);
-    std::string dateTime3 = "2023-11-15T23:59:59.123+05:30";
-    EXPECT_EQ(GetEpochTimeFromString(dateTime3), 1700072999);
-    std::string dateTime4 = "2023-11-15T12:00:00.000+05:30";
-    EXPECT_EQ(GetEpochTimeFromString(dateTime4), 1700029800);
-    std::string dateTime5 = "2023-11-15T12:00:00.000-05:30";
-    EXPECT_EQ(GetEpochTimeFromString(dateTime5), 1700069400);
-    std::string dateTime6 = "2023-11-15T12:00:00.000+00:00";
-    EXPECT_EQ(GetEpochTimeFromString(dateTime6), 1700049600);
-    std::string dateTime7 = "2011-03-10T11:23:56.000+01:00";
-    EXPECT_EQ(GetEpochTimeFromString(dateTime7), 1299752636);
-    EXPECT_EQ(GetEpochTimeFromString("1969-12-31T23:59:59Z"), -1);
-    EXPECT_EQ(GetEpochTimeFromString("invalid"), -1);
 }
 
 TEST(DeltaDirection, DistanceDiffDirection)

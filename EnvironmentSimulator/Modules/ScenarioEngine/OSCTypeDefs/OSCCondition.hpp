@@ -29,16 +29,7 @@ namespace scenarioengine
     class StoryBoard;
     class StoryBoardElement;
 
-    enum class DateTimePrecision
-    {
-        SECONDS,
-        FRACTIONAL
-    };
-
-    bool EvaluateParameterRule(const OSCParameterDeclarations::ParameterStruct& parameter,
-                               const std::string&                               value,
-                               Rule                                             rule,
-                               DateTimePrecision                                precision = DateTimePrecision::SECONDS);
+    bool EvaluateParameterRule(const OSCParameterDeclarations::ParameterStruct& parameter, const std::string& value, Rule rule);
 
     class ConditionDelay
     {

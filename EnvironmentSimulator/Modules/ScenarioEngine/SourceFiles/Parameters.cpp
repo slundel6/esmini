@@ -314,7 +314,7 @@ std::string Parameters::ReadAttribute(pugi::xml_node node, std::string attribute
 }
 
 // Find the value closest to current satisfying all constraints in a group (AND). Returns false if the group can't be satisfied.
-bool NearestInGroup(const ConstraintGroup& group, double current, bool is_integer, double min_allowed, double& result)
+bool Parameters::NearestInGroup(const ConstraintGroup& group, double current, bool is_integer, double min_allowed, double& result)
 {
     // Think of the valid values as a stretch of a number line: [lo ... hi]
     // Every constraint in the group can only shrink that stretch, never grow it
@@ -412,7 +412,7 @@ bool NearestInGroup(const ConstraintGroup& group, double current, bool is_intege
 }
 
 // Cap a numeric parameter to the closest valid value among all constraint groups (OR). Ties are resolved towards the lowest value.
-bool CapNumeric(const std::vector<ConstraintGroup>& groups, double current, bool is_integer, double min_allowed, double& result)
+bool Parameters::CapNumeric(const std::vector<ConstraintGroup>& groups, double current, bool is_integer, double min_allowed, double& result)
 {
     bool found = false;
     for (const auto& group : groups)
@@ -435,7 +435,7 @@ bool CapNumeric(const std::vector<ConstraintGroup>& groups, double current, bool
 }
 
 // Pick randomly among the values allowed by the satisfiable groups. Groups requiring several different values are excluded.
-bool CapDiscrete(const std::vector<ConstraintGroup>& groups, bool is_bool, std::string& result)
+bool Parameters::CapDiscrete(const std::vector<ConstraintGroup>& groups, bool is_bool, std::string& result)
 {
     std::vector<std::string> candidates;
     for (const auto& group : groups)
@@ -547,7 +547,7 @@ void Parameters::validateValueConstraints(pugi::xml_node declarationsNode)
                 }
 
                 group_constraints.emplace_back(rule, value);
-                const bool result = EvaluateParameterRule(*parameter, value, rule, DateTimePrecision::FRACTIONAL);
+                const bool result = EvaluateParameterRule(*parameter, value, rule);
                 // Parameters in group evaluated with AND condition
                 group_result = group_result && result;
             }

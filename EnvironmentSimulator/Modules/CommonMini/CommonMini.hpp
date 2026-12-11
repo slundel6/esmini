@@ -833,21 +833,22 @@ bool ArrayZeroToOne(double array[], size_t size);
 bool IsValidDateTimeFormat(const std::string& dateTimeString);
 
 /**
- * Extracts local clock seconds since midnight from a valid XML dateTime, ignoring the timezone.
+ * Extracts seconds since midnight from a valid XML dateTime in ISO8601, ignoring the timezone.
  */
 uint32_t GetSecondsSinceMidnight(const std::string& dateTimeString);
-
-/**
- * Returns whole Unix seconds for an XML dateTime, applying its timezone or assuming UTC if omitted.
- * Returns -1 for invalid input; use ParseDateTimeToUTC to distinguish this from a valid timestamp of -1.
- */
-int64_t GetEpochTimeFromString(const std::string& datetime);
 
 /**
  * Parse an XML dateTime into whole UTC Unix seconds, ignoring fractional seconds.
  * A missing timezone is treated as UTC. Returns false for invalid values.
  */
 bool ParseDateTimeToUTC(const std::string& datetime, int64_t& seconds);
+
+/**
+ * Compare two XML dateTimes in UTC, including fractional seconds.
+ * On success, comparison is negative, zero, or positive when lhs is before, equal to, or after rhs.
+ * Returns false if either value is invalid. A missing timezone is treated as UTC.
+ */
+bool CompareDateTimes(const std::string& lhs, const std::string& rhs, int& comparison);
 
 /**
  * Format whole UTC Unix seconds as an XML dateTime.

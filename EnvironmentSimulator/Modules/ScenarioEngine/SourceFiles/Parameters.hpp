@@ -77,9 +77,13 @@ namespace scenarioengine
         OSCParameterDeclarations     parameterDeclarations_;
 
         // ParameterDeclarations
-        void        parseGlobalParameterDeclarations(pugi::xml_node osc_root);
-        void        parseParameterDeclarations(pugi::xml_node declarationsNode, OSCParameterDeclarations* pd);
-        void        validateValueConstraints(pugi::xml_node declarationsNode);
+        void parseGlobalParameterDeclarations(pugi::xml_node osc_root);
+        void parseParameterDeclarations(pugi::xml_node declarationsNode, OSCParameterDeclarations* pd);
+        void validateValueConstraints(pugi::xml_node declarationsNode);
+        bool NearestInGroup(const ConstraintGroup& group, double current, bool is_integer, double min_allowed, double& result);
+        bool CapNumeric(const std::vector<ConstraintGroup>& groups, double current, bool is_integer, double min_allowed, double& result);
+        bool CapDiscrete(const std::vector<ConstraintGroup>& groups, bool is_bool, std::string& result);
+
         std::string getParameter(std::string name);
 
         ParameterStruct* getParameterEntry(std::string name);
