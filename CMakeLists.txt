@@ -50,6 +50,11 @@ set(DOWNLOAD_EXTERNALS
     CACHE BOOL
           "Download external packages")
 
+set(CLEAN_EXTERNALS
+    OFF
+    CACHE BOOL
+          "Remove external dependency versions other than the defaults")
+
 set(USE_OSG
     ON
     CACHE BOOL
@@ -158,6 +163,7 @@ include(${CMAKE_CURRENT_SOURCE_DIR}/support/cmake/common/flags.cmake)
 set_tags_from_version()
 set_project_internal_paths()
 set_project_external_paths()
+
 set_project_os_specific_paths()
 set_project_includes()
 set_project_library_paths()
@@ -168,6 +174,24 @@ set_special_build_flags()
 
 include(${CMAKE_CURRENT_SOURCE_DIR}/support/cmake/utils/get_subdirectories.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/support/cmake/utils/set_folder.cmake)
+include(${CMAKE_CURRENT_SOURCE_DIR}/support/cmake/utils/clean_externals.cmake)
+
+# ############################### Deleting any external package not matching a default tag ############################
+
+if(CLEAN_EXTERNALS)
+    clean_external_versions(
+        osi
+        "${DEFAULT_OSI_VERSION}")
+    clean_external_versions(
+        implot
+        "${DEFAULT_IMPLOT_VERSION}")
+    clean_external_versions(
+        proj
+        "${DEFAULT_PROJ_VERSION}")
+    clean_external_versions(
+        sumo
+        "${DEFAULT_SUMO_VERSION}")
+endif()
 
 # ############################### Downloading cloud packages #########################################################
 if(DOWNLOAD_EXTERNALS)
