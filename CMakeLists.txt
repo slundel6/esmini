@@ -15,6 +15,15 @@ project(
     LANGUAGES C
               CXX)
 
+# Flag set to TRUE automatically if CMAKE_INSTALL_PREFIX NOT set by user
+if(CMAKE_INSTALL_PREFIX_INITIALIZED_TO_DEFAULT)
+    set(CMAKE_INSTALL_PREFIX
+        "${CMAKE_SOURCE_DIR}"
+        CACHE PATH
+              "Install path prefix, prepended onto install directories."
+              FORCE)
+endif()
+
 set(ENABLE_COLORED_DIAGNOSTICS
     OFF
     CACHE BOOL

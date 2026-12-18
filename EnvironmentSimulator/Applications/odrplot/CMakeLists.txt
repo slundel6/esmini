@@ -44,4 +44,4 @@ disable_iwyu(${TARGET})
 
 install(
     TARGETS ${TARGET}
-    DESTINATION "${INSTALL_PATH}")
+    DESTINATION bin)

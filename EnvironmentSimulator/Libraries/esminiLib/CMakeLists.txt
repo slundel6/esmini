@@ -130,7 +130,7 @@ endforeach()
 install(
     TARGETS ${TARGET_SHARED}
             ${TARGET_STATIC}
-    DESTINATION "${INSTALL_PATH}")
+    DESTINATION bin)
 
 if(BUILD_EXAMPLES)
     install(

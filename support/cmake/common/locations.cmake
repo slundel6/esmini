@@ -5,7 +5,7 @@ include_guard()
 macro(set_project_internal_paths)
 
     set(CODE_EXAMPLES_BIN_PATH
-        ${CMAKE_SOURCE_DIR}/code-examples-bin)
+        code-examples-bin)
     set(ENVIRONMENT_SIMULATOR_PATH
         ${CMAKE_SOURCE_DIR}/EnvironmentSimulator)
     set(RESOURCES_PATH

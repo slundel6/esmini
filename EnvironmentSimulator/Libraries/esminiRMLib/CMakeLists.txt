@@ -52,7 +52,7 @@ disable_iwyu(${TARGET})
 
 install(
     TARGETS ${TARGET}
-    DESTINATION "${INSTALL_PATH}")
+    DESTINATION bin)
 
 if(BUILD_EXAMPLES)
     if(WIN32)
