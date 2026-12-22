@@ -4,6 +4,7 @@ macro(set_default_dependency_libs_versions)
     set(DEFAULT_PROJ_VERSION "9.8.1_1")
     set(DEFAULT_SUMO_VERSION "1.28.0_1")
     set(DEFAULT_GTEST_VERSION "1.18.0_1")
+    set(DEFAULT_MODELS_VERSION "1.0_1")
 
     set(OSI_VERSION
         "${DEFAULT_OSI_VERSION}"
@@ -30,6 +31,7 @@ macro(set_default_dependency_libs_versions)
         CACHE STRING
             "gtest version")
 
+    set(MODELS_VERSION "${DEFAULT_MODELS_VERSION}")
 endmacro()
 
 function(set_tags_from_version)
@@ -38,6 +40,7 @@ function(set_tags_from_version)
     string(REGEX REPLACE "_.*$" "" _default_proj_base_version "${DEFAULT_PROJ_VERSION}")
     string(REGEX REPLACE "_.*$" "" _default_sumo_base_version "${DEFAULT_SUMO_VERSION}")
     string(REGEX REPLACE "_.*$" "" _default_gtest_base_version "${DEFAULT_GTEST_VERSION}")
+    string(REGEX REPLACE "_.*$" "" _default_models_base_version "${DEFAULT_MODELS_VERSION}")
 
     _map_version_to_release_tag(
         "osi"
@@ -81,6 +84,14 @@ function(set_tags_from_version)
         "${_default_gtest_base_version}"
         "v${DEFAULT_GTEST_VERSION}")
 
+    _map_version_to_release_tag(
+        "models"
+        "${MODELS_VERSION}"
+        MODELS_RELEASE_TAG
+        MODELS_TAG_URL
+        "${_default_models_base_version}"
+        "v${DEFAULT_MODELS_VERSION}")
+
     # Propagate normal variables up to the parent scope
     set(OSI_RELEASE_TAG "${OSI_RELEASE_TAG}" PARENT_SCOPE)
     set(OSI_TAG_URL "${OSI_TAG_URL}" PARENT_SCOPE)
@@ -92,6 +103,8 @@ function(set_tags_from_version)
     set(SUMO_TAG_URL "${SUMO_TAG_URL}" PARENT_SCOPE)
     set(GTEST_RELEASE_TAG "${GTEST_RELEASE_TAG}" PARENT_SCOPE)
     set(GTEST_TAG_URL "${GTEST_TAG_URL}" PARENT_SCOPE)
+    set(MODELS_RELEASE_TAG "${MODELS_RELEASE_TAG}" PARENT_SCOPE)
+    set(MODELS_TAG_URL "${MODELS_TAG_URL}" PARENT_SCOPE)
 
     # Set if tests should run or not based on version and external lib usage flags
     _calculate_test_flag_default(_run_osi_tests "USE_OSI;USE_PROJ" "v${DEFAULT_OSI_VERSION}" "${OSI_RELEASE_TAG}") # OSI file sizes in tests relies on PROJ data being sent, only test if OSI and PROJ used

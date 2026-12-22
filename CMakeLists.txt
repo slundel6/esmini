@@ -82,6 +82,11 @@ set(PRUNE_EXTERNALS
     CACHE BOOL
           "Remove external dependency versions other than the defaults")
 
+set(OVERRIDE_MODELS
+    OFF
+    CACHE BOOL
+          "Merge the requested models package into an existing models directory")
+
 set(USE_OSG
     ON
     CACHE BOOL
@@ -261,15 +266,13 @@ if(DOWNLOAD_EXTERNALS)
         "${IMPLOT_PACKAGE_URL}"
         "${USE_IMPLOT}")
 
-    if(USE_PROJ)
-        download(
-            proj
-            ${EXTERNALS_PROJ_PATH}
-            ${EXTERNALS_PROJ_OS_SPECIFIC_PATH}
-            "*"
-            "${PROJ_PACKAGE_URL}"
-            "${USE_PROJ}")
-    endif()
+    download(
+        proj
+        ${EXTERNALS_PROJ_PATH}
+        ${EXTERNALS_PROJ_OS_SPECIFIC_PATH}
+        "*"
+        "${PROJ_PACKAGE_URL}"
+        "${USE_PROJ}")
 
     download(
         models
