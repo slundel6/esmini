@@ -50,6 +50,11 @@ set(DOWNLOAD_EXTERNALS
     CACHE BOOL
           "Download external packages")
 
+set(OVERRIDE_MODELS
+    OFF
+    CACHE BOOL
+          "Replace an existing models package with the requested version")
+
 set(USE_OSG
     ON
     CACHE BOOL
@@ -210,15 +215,13 @@ if(DOWNLOAD_EXTERNALS)
         "${IMPLOT_PACKAGE_URL}"
         "${USE_IMPLOT}")
 
-    if(USE_PROJ)
-        download(
-            proj
-            ${EXTERNALS_PROJ_PATH}
-            ${EXTERNALS_PROJ_OS_SPECIFIC_PATH}
-            "*"
-            "${PROJ_PACKAGE_URL}"
-            "${USE_PROJ}")
-    endif()
+    download(
+        proj
+        ${EXTERNALS_PROJ_PATH}
+        ${EXTERNALS_PROJ_OS_SPECIFIC_PATH}
+        "*"
+        "${PROJ_PACKAGE_URL}"
+        "${USE_PROJ}")
 
     download(
         models

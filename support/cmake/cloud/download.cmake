@@ -88,6 +88,25 @@ function(
     urls
     used)
 
+    if("${entity_name}" STREQUAL "models")
+        if(OVERRIDE_MODELS)
+            # Function-local: other packages retain the original force-download setting.
+            set(FORCE_DOWNLOAD_BINARIES ON)
+        elseif(EXISTS "${os_specific_path}" AND NOT FORCE_DOWNLOAD_BINARIES)
+            # Check if the .package-version in models matches the current tag
+            set(installed_version "unknown")
+            if(EXISTS "${os_specific_path}/.package-version")
+                file(READ "${os_specific_path}/.package-version" installed_version)
+                string(STRIP "${installed_version}" installed_version)
+            endif()
+            if(NOT "${installed_version}" STREQUAL "${MODELS_TAG_URL}")
+                message(WARNING
+                    "Installed models version: ${installed_version}, requested: ${MODELS_TAG_URL}. "
+                    "Keeping existing models. Set -DOVERRIDE_MODELS=ON to replace them.")
+            endif()
+        endif()
+    endif()
+
     if(NOT used AND NOT FORCE_DOWNLOAD_BINARIES)
         message(STATUS "${entity_name} not used, skipping")
         return()
@@ -122,6 +141,10 @@ function(
         if(${download_result}
            EQUAL
            0)
+            if("${entity_name}" STREQUAL "models" AND IS_DIRECTORY "${os_specific_path}")
+                file(WRITE "${os_specific_path}/.package-version" "${MODELS_TAG_URL}\n")
+                unset(OVERRIDE_MODELS CACHE)
+            endif()
             return()
         endif()
 

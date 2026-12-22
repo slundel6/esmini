@@ -3,7 +3,7 @@ macro(set_default_dependency_libs_versions)
     set(DEFAULT_IMPLOT_VERSION "0.16_1")
     set(DEFAULT_PROJ_VERSION "9.8.1_1")
     set(DEFAULT_SUMO_VERSION "1.28.0_1")
-    set(DEFAULT_MODELS_VERSION "0.0_1")
+    set(DEFAULT_MODELS_VERSION "0.1")
 
     set(OSI_VERSION
         "${DEFAULT_OSI_VERSION}"
@@ -25,10 +25,8 @@ macro(set_default_dependency_libs_versions)
         CACHE STRING
             "sumo version")
 
-    set(MODELS_VERSION
-        "${DEFAULT_MODELS_VERSION}"
-        CACHE STRING
-            "models version")
+    unset(MODELS_VERSION CACHE)
+    set(MODELS_VERSION "${DEFAULT_MODELS_VERSION}")
 endmacro()
 
 function(set_tags_from_version)
@@ -36,7 +34,7 @@ function(set_tags_from_version)
     string(REGEX REPLACE "_.*$" "" _default_implot_base_version "${DEFAULT_IMPLOT_VERSION}")
     string(REGEX REPLACE "_.*$" "" _default_proj_base_version "${DEFAULT_PROJ_VERSION}")
     string(REGEX REPLACE "_.*$" "" _default_sumo_base_version "${DEFAULT_SUMO_VERSION}")
-    string(REGEX REPLACE "_.*$" "" _default_models_base_version "${DEFAULT_MODELS_VERSION}")
+    set(_default_models_base_version "${DEFAULT_MODELS_VERSION}")
 
     _map_version_to_release_tag(
         "osi"
