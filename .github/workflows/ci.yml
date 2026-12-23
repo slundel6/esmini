@@ -89,6 +89,8 @@ jobs:
 
   test:
     needs: [lint]
+    outputs:
+      models_tag: ${{ steps.models_version.outputs.models_tag }}
 
     strategy:
       matrix:
@@ -106,6 +108,16 @@ jobs:
           lfs: false  # replace by above when LFS quota is restored
           fetch-depth: 0
           ref: ${{ github.ref }}
+
+        # Used when creating release later
+      - name: Determine models version
+        id: models_version
+        if: runner.os == 'Linux' && matrix.configuration == 'Release'
+        shell: bash
+        run: |
+          version=$(sed -n 's/.*set(DEFAULT_MODELS_VERSION "\([^"]*\)").*/\1/p' support/cmake/common/version_mapping.cmake)
+          test -n "$version"
+          echo "models_tag=models-v$version" >> "$GITHUB_OUTPUT"
 
       - uses: ./.github/actions/setup_tools_shared
 
@@ -410,5 +422,8 @@ jobs:
         uses: softprops/action-gh-release@v3
         with:
           name: 'esmini ${{ env.ESMINI_VERSION }} (build ${{ env.BUILD_NUMBER }})'
-          body: 'Demo and binaries. For information about changes and new features see [release notes](https://github.com/esmini/esmini/blob/master/release_notes.md).'
+          body: |
+            Demo and binaries. For information about changes and new features see [release notes](https://github.com/esmini/esmini/blob/master/release_notes.md).
+
+            Compatible [models package](https://github.com/slundel6/esmini-dependencies/releases/tag/${{ needs.test.outputs.models_tag }}).
           files: ${{ steps.release_files.outputs.files }}

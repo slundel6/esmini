@@ -3,7 +3,7 @@ macro(set_default_dependency_libs_versions)
     set(DEFAULT_IMPLOT_VERSION "0.16_1")
     set(DEFAULT_PROJ_VERSION "9.8.1_1")
     set(DEFAULT_SUMO_VERSION "1.28.0_1")
-    set(DEFAULT_MODELS_VERSION "0.1")
+    set(DEFAULT_MODELS_VERSION "1.0")
 
     set(OSI_VERSION
         "${DEFAULT_OSI_VERSION}"
@@ -25,7 +25,6 @@ macro(set_default_dependency_libs_versions)
         CACHE STRING
             "sumo version")
 
-    unset(MODELS_VERSION CACHE)
     set(MODELS_VERSION "${DEFAULT_MODELS_VERSION}")
 endmacro()
 
