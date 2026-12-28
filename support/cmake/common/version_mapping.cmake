@@ -3,6 +3,7 @@ macro(set_default_dependency_libs_versions)
     set(DEFAULT_IMPLOT_VERSION "0.16_1")
     set(DEFAULT_PROJ_VERSION "9.8.1_1")
     set(DEFAULT_SUMO_VERSION "1.28.0_1")
+    set(DEFAULT_GTEST_VERSION "1.18.0_1")
     set(DEFAULT_MODELS_VERSION "1.0")
 
     set(OSI_VERSION
@@ -25,6 +26,11 @@ macro(set_default_dependency_libs_versions)
         CACHE STRING
             "sumo version")
 
+    set(GTEST_VERSION
+        "${DEFAULT_GTEST_VERSION}"
+        CACHE STRING
+            "gtest version")
+
     set(MODELS_VERSION "${DEFAULT_MODELS_VERSION}")
 endmacro()
 
@@ -33,6 +39,7 @@ function(set_tags_from_version)
     string(REGEX REPLACE "_.*$" "" _default_implot_base_version "${DEFAULT_IMPLOT_VERSION}")
     string(REGEX REPLACE "_.*$" "" _default_proj_base_version "${DEFAULT_PROJ_VERSION}")
     string(REGEX REPLACE "_.*$" "" _default_sumo_base_version "${DEFAULT_SUMO_VERSION}")
+    string(REGEX REPLACE "_.*$" "" _default_gtest_base_version "${DEFAULT_GTEST_VERSION}")
     set(_default_models_base_version "${DEFAULT_MODELS_VERSION}")
 
     _map_version_to_release_tag(
@@ -70,6 +77,14 @@ function(set_tags_from_version)
         "v${DEFAULT_SUMO_VERSION}")
 
     _map_version_to_release_tag(
+        "gtest"
+        "${GTEST_VERSION}"
+        GTEST_RELEASE_TAG
+        GTEST_TAG_URL
+        "${_default_gtest_base_version}"
+        "v${DEFAULT_GTEST_VERSION}")
+
+    _map_version_to_release_tag(
         "models"
         "${MODELS_VERSION}"
         MODELS_RELEASE_TAG
@@ -86,6 +101,8 @@ function(set_tags_from_version)
     set(PROJ_TAG_URL "${PROJ_TAG_URL}" PARENT_SCOPE)
     set(SUMO_RELEASE_TAG "${SUMO_RELEASE_TAG}" PARENT_SCOPE)
     set(SUMO_TAG_URL "${SUMO_TAG_URL}" PARENT_SCOPE)
+    set(GTEST_RELEASE_TAG "${GTEST_RELEASE_TAG}" PARENT_SCOPE)
+    set(GTEST_TAG_URL "${GTEST_TAG_URL}" PARENT_SCOPE)
     set(MODELS_RELEASE_TAG "${MODELS_RELEASE_TAG}" PARENT_SCOPE)
     set(MODELS_TAG_URL "${MODELS_TAG_URL}" PARENT_SCOPE)
 
