@@ -53,7 +53,7 @@ set(DOWNLOAD_EXTERNALS
 set(OVERRIDE_MODELS
     OFF
     CACHE BOOL
-          "Replace an existing models package with the requested version")
+          "Merge the requested models package into an existing models directory")
 
 set(USE_OSG
     ON
