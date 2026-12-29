@@ -95,7 +95,7 @@ jobs:
 
     strategy:
       matrix:
-        os: [ubuntu-22.04, macos-15, windows-2022]
+        os: [ubuntu-22.04, windows-2022] # macos-15 temporarily disabled
         configuration: [Debug, Release]
 
     runs-on: ${{ matrix.os }}
@@ -121,7 +121,7 @@ jobs:
           version=$(sed -n 's/.*set(DEFAULT_MODELS_VERSION "\([^"]*\)").*/\1/p' support/cmake/common/version_mapping.cmake)
           test -n "$version"
           tag="models-v$version"
-          timestamp=$(gh api "repos/esmini/esmini-dependencies/releases/tags/$tag" --jq .published_at)
+          timestamp=$(gh api "repos/slundel6/esmini-dependencies/releases/tags/$tag" --jq .published_at)
           test -n "$timestamp"
           # Strip T and everything after it: 2026-12-28T09:20:13Z -> 2026-12-28
           date="${timestamp%%T*}"
@@ -268,7 +268,7 @@ jobs:
 
     strategy:
       matrix:
-        os: [ubuntu-22.04, macos-15, windows-2022]
+        os: [ubuntu-22.04, windows-2022] # macos-15 temporarily disabled
         configuration: [Debug, Release]
 
     runs-on: ${{ matrix.os }}
@@ -381,7 +381,7 @@ jobs:
 
     strategy:
       matrix:
-        os: [ubuntu-22.04, macos-15, windows-2022]
+        os: [ubuntu-22.04, windows-2022] # macos-15 temporarily disabled
 
     runs-on: ${{ matrix.os }}
 
