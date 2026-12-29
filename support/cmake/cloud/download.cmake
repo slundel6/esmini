@@ -64,6 +64,12 @@ function(
         message(STATUS "Download OK. Extracting... ")
     endif()
 
+    set(extraction_folder "${target_folder}")
+    if(preserve_existing)
+        set(extraction_folder "${target_folder}/${clean_sub_folder}")
+        file(MAKE_DIRECTORY "${extraction_folder}")
+    endif()
+
     if(target_filename MATCHES "\\.tar\\.xz$")
         set(tar_compression_flag J)
     elseif(target_filename MATCHES "\\.zip$")
@@ -73,8 +79,8 @@ function(
     endif()
 
     execute_process(
-        COMMAND ${CMAKE_COMMAND} -E tar xf${tar_compression_flag} ${target_filename}
-        WORKING_DIRECTORY ${target_folder}
+        COMMAND ${CMAKE_COMMAND} -E tar xf${tar_compression_flag} "${target_folder}/${target_filename}"
+        WORKING_DIRECTORY "${extraction_folder}"
         RESULT_VARIABLE STATUS)
 
     if(STATUS
