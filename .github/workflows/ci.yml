@@ -91,6 +91,7 @@ jobs:
     needs: [lint]
     outputs:
       models_tag: ${{ steps.models_version.outputs.models_tag }}
+      models_date: ${{ steps.models_version.outputs.models_date }}
 
     strategy:
       matrix:
@@ -114,10 +115,18 @@ jobs:
         id: models_version
         if: runner.os == 'Linux' && matrix.configuration == 'Release'
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           version=$(sed -n 's/.*set(DEFAULT_MODELS_VERSION "\([^"]*\)").*/\1/p' support/cmake/common/version_mapping.cmake)
           test -n "$version"
-          echo "models_tag=models-v$version" >> "$GITHUB_OUTPUT"
+          tag="models-v$version"
+          timestamp=$(gh api "repos/esmini/esmini-dependencies/releases/tags/$tag" --jq .published_at)
+          test -n "$timestamp"
+          # Strip T and everything after it: 2026-12-28T09:20:13Z -> 2026-12-28
+          date="${timestamp%%T*}"
+          echo "models_tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "models_date=$date" >> "$GITHUB_OUTPUT"
 
       - uses: ./.github/actions/setup_tools_shared
 
@@ -425,5 +434,5 @@ jobs:
           body: |
             Demo and binaries. For information about changes and new features see [release notes](https://github.com/esmini/esmini/blob/master/release_notes.md).
 
-            Compatible [models package](https://github.com/slundel6/esmini-dependencies/releases/tag/${{ needs.test.outputs.models_tag }}).
+            Compatible [models package](https://github.com/slundel6/esmini-dependencies/releases/tag/${{ needs.test.outputs.models_tag }}) (created ${{ needs.test.outputs.models_date }}).
           files: ${{ steps.release_files.outputs.files }}
