@@ -434,5 +434,5 @@ jobs:
           body: |
             Demo and binaries. For information about changes and new features see [release notes](https://github.com/esmini/esmini/blob/master/release_notes.md).
 
-            Compatible [models package](https://github.com/slundel6/esmini-dependencies/releases/tag/${{ needs.test.outputs.models_tag }}) (created ${{ needs.test.outputs.models_date }}).
+            Compatible model package: ${{ needs.test.outputs.models_tag }} created ${{ needs.test.outputs.models_date }} [Download](https://github.com/slundel6/esmini-dependencies/releases/download/${{ needs.test.outputs.models_tag }}/models.zip) / [Release page](https://github.com/slundel6/esmini-dependencies/releases/tag/${{ needs.test.outputs.models_tag }})
           files: ${{ steps.release_files.outputs.files }}
