@@ -10,11 +10,11 @@ endif::monolith[]
 
 Download latest release from here: https://github.com/esmini/esmini/releases/latest
 
-First time make sure to pick the demo package for your platform (Windows, Linux or Mac), e.g. `esmini-demo_Windows.zip`, `esmini-demo_Linux.zip`, or `esmini-demo_macOS.zip`. In addition to application binaries it also includes some content like example scenarios and basic 3D models. The binary packages include executables, libraries, headers, and wrappers.
+First time make sure to pick the demo package for your platform (Windows, Linux or Mac), e.g. `esmini-demo_Windows.zip`, `esmini-demo_Linux.zip`, or `esmini-demo_macOS.zip`, as well as the model package thats associated with the release. In addition to application binaries it also includes some content like example scenarios and helper scripts. The binary packages include executables, libraries, headers, and wrappers.
 
 On Windows, make sure the zip file is not blocked: Right click, click Properties, at bottom right check Unblock. For more info, see link:support-qa.html#_blocked_by_windows_defender_smartscreen[Blocked by Windows Defender SmartScreen].
 
-To install the demo package, just unzip it anywhere. A single subfolder named `esmini-demo` is created. This is the root folder for the demo. No files are stored outside this folder structure and no system files or registry is modified in any way.
+To install the demo package, just unzip it anywhere. A single subfolder named `esmini-demo` is created. This is the root folder for the demo. Unzip the `models.zip` and place the `models` folder inside `esmini-demo/resources/` (it should end up in a `models` subfolder, i.e. `esmini-demo/resources/models`). No files are stored outside this folder structure and no system files or registry is modified in any way.
 
 === Run esmini
 
@@ -44,7 +44,7 @@ Then either build yourself, see <<Build esmini - quick guide>>, or:
 
 . Download the pre-built binary package for your system (`esmini-bin_Windows.zip`, `esmini-bin_Linux.zip`, or `esmini-bin_macOS.zip`) from the same release as the source archive. If you cloned the repository, check out the tag for the binary release, for example `git checkout v3.12.2`.
 . Extract the binary archive into a separate folder. Copy `bin` and `EnvironmentSimulator` from the extracted `esmini` folder into the source root. Merge these directories with any existing directories of the same name.
-. Download the complete 3D model package from https://www.dropbox.com/scl/fi/3jwz3ie6xkgpga33cbyju/models_with_lights.7z?rlkey=9obptnofidldoagn4154iyntl&st=zxoupatb&dl=1[here]. Unpack it into `resources` under the source root to create `resources/models`. These assets work on all platforms. The environment models (roads, landscape, buildings...) have been created using https://www.cadence.com/en_US/home/tools/msc-software/virtual-test-drive.html[VTD Road Network Editor].
+. Download the complete 3D model package thats associated with your binary package on https://github.com/esmini/esmini/releases[the release page]. Unpack it into `resources` under the source root to create `resources/models`. These assets work on all platforms. The environment models (roads, landscape, buildings...) have been created using https://www.cadence.com/en_US/home/tools/msc-software/virtual-test-drive.html[VTD Road Network Editor].
 
 Run the example scripts from `run/esmini` under the source root or run the executable directly from the source root.
 

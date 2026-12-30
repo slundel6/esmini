@@ -46,10 +46,7 @@ Windows, Linux and Mac supported
 
 Latest release including source, binaries and demo packages is found here: https://github.com/esmini/esmini/releases/latest
 
-Some example scenarios make use of pre-created 3D models, which are included in the demo packages. They are also available [here](https://www.dropbox.com/scl/fi/3jwz3ie6xkgpga33cbyju/models_with_lights.7z?rlkey=9obptnofidldoagn4154iyntl&st=zxoupatb&dl=1). Unpack into esmini/resources (into a `models` subfolder). These assets work on all platforms.
-Environment models (roads, landscape, buildings...) have been created using [VIRES Road Network Editor](https://vires.mscsoftware.com/solutions/3d-environment-road-network).
-
-See [User Guide](https://esmini.github.io) for more information.
+Some example scenarios make use of pre-created 3D models, which are included in the demo packages. See [User Guide](https://esmini.github.io/getting-started.html#_get_complete_esmini) for more information.
 
 ## esmini shared library
 The easiest way of integrating esmini in your custom application is to link the all inclusive shared library ScenarioEngineDLL. In spite of the name it's available also on Linux and Mac. See further info in [User guide - esmini lib programming](https://esmini.github.io/esmini-lib-programming.html) and [User Guide "Hello World" tutorial](https://esmini.github.io/hello-world-tutorial.html) on how to create a minimalistic application based on it.

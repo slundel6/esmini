@@ -166,14 +166,26 @@ Preview in odrviewer:
 
 ==== Update 3D model pack
 
-Do either:
+From esmini v3.14.0, model packages use the version format `major.minor_patch`, e.g. `1.0_1`.
 
-- remove any `resources/models` folder
-- from `./build` folder, run `cmake ..`
+If `DOWNLOAD_EXTERNALS` is enabled, esmini automatically checks model package version during `cmake ..` by comparing current esmini supported models version with the `.package-version` file inside `resources/models/`. If installed models are older than currently supported models or `.package-version` file is missing, esmini automatically downloads and merges the supported model package with the installed models.
+
+If the installed models are newer than the currently supported models, and the major version differs, esmini automatically downloads and merges the supported model package with the installed models. If only the minor or patch version differs, a warning is emitted that model packages are mismatching.
+
+There's an option to pass e.g. `cmake .. -DFORCE_DOWNLOAD_MODELS=ON` to merge the supported models with the installed models.
+
+Merging overwrites matching files but retains unrelated files.
+
+To do a complete model cleanup, manually delete the `resources/models` folder, then either:
+
+- from the `./build` folder, run `cmake ..`
 
 or
 
-- get the package from https://www.dropbox.com/scl/fi/3jwz3ie6xkgpga33cbyju/models_with_lights.7z?rlkey=9obptnofidldoagn4154iyntl&st=zxoupatb&dl=1[here] and unpack files into `./resources/models`
+- follow steps in link:getting_started.html#_get_complete_esmini[getting started]
+
+
+NOTE: esmini versions earler than v3.14.0 do not support automatic version handling. To update models on an older release, remove `resources/models` and rerun `cmake ..`, or get https://github.com/esmini/esmini-dependencies/releases/download/models-v1.0_1/models.zip[models-v1.0_1] (backwards compatible) and unpack it into `./resources/`.
 
 ==== Entity does not appear
 In order to appear in the scenario, without need for AddEntity action, an entity must be represented in the Init section of the Storyboard. Common is to add actions to establish inital position and speed.

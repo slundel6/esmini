@@ -107,6 +107,7 @@ If you need to (re)build a 3rd party lib for some reason, e.g. for an yet unsupp
 - https://github.com/esmini/esmini-dependencies/blob/main/osi/generate_osi_3_8_libs.sh[esmini-dependencies/osi/generate_osi_3_8_libs.sh]
 - https://github.com/esmini/esmini-dependencies/blob/main/implot/generate_implot_libs.sh[esmini-dependencies/implot/generate_implot_libs.sh]
 - https://github.com/esmini/esmini-dependencies/blob/main/proj/generate_proj_9_8_libs.sh[esmini-dependencies/proj/generate_proj_9_8_libs.sh]
+- https://github.com/esmini/esmini-dependencies/blob/main/gtest/generate_gtest_libs.sh[esmini-dependencies/gtest/generate_gtest_libs.sh]
 
 ==== External dependency details
 

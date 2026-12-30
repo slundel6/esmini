@@ -82,7 +82,7 @@ set(PRUNE_EXTERNALS
     CACHE BOOL
           "Remove external dependency versions other than the defaults")
 
-set(OVERRIDE_MODELS
+set(FORCE_DOWNLOAD_MODELS
     OFF
     CACHE BOOL
           "Merge the requested models package into an existing models directory")

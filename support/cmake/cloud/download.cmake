@@ -104,7 +104,7 @@ function(
 
     set(merge_models OFF)
     if("${entity_name}" STREQUAL "models")
-        if(OVERRIDE_MODELS)
+        if(FORCE_DOWNLOAD_MODELS)
             # Function-local: other packages retain the original force-download setting.
             set(FORCE_DOWNLOAD_BINARIES ON)
         elseif(EXISTS "${os_specific_path}" AND NOT FORCE_DOWNLOAD_BINARIES
@@ -128,7 +128,7 @@ function(
                    OR NOT installed_numeric_version VERSION_EQUAL default_numeric_version)
                 message(WARNING
                     "Installed models version: ${installed_version}, requested: ${MODELS_TAG_URL}. "
-                    "Keeping existing models. Set -DOVERRIDE_MODELS=ON to merge the requested version.")
+                    "Keeping existing models. Set -DFORCE_DOWNLOAD_MODELS=ON to merge the requested version.")
             endif()
         endif()
     endif()
@@ -179,7 +179,7 @@ function(
            0)
             if("${entity_name}" STREQUAL "models" AND IS_DIRECTORY "${os_specific_path}")
                 file(WRITE "${os_specific_path}/.package-version" "${MODELS_TAG_URL}\n")
-                unset(OVERRIDE_MODELS CACHE)
+                unset(FORCE_DOWNLOAD_MODELS CACHE)
             endif()
             return()
         endif()
